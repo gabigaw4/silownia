@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Siłownia</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Siłownia">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+:root {
+  /* layout: one narrow column of soft cards on a grey ground, like an iPhone settings screen */
+  --bg: #F2F2F7;
+  --card: #FFFFFF;
+  --ink: #1C1C1E;
+  --muted: #6C6C70;
+  --hair: #E3E3E8;
+  --fill: #EDEDF2;
+  --green: #248A3D;
+  --on-green: #FFFFFF;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #000000;
+    --card: #1C1C1E;
+    --ink: #F5F5F7;
+    --muted: #A3A3AA;
+    --hair: #38383A;
+    --fill: #2C2C2E;
+    --green: #30D158;
+    --on-green: #04220D;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #000000;
+  --card: #1C1C1E;
+  --ink: #F5F5F7;
+  --muted: #A3A3AA;
+  --hair: #38383A;
+  --fill: #2C2C2E;
+  --green: #30D158;
+  --on-green: #04220D;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+.wrap {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: calc(22px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* header */
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 0 4px; }
+.eyebrow { font-size: 14px; font-weight: 600; letter-spacing: 0.12em; color: var(--green); text-transform: uppercase; }
+h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+h1 .yr { color: var(--muted); font-weight: 400; }
+.plan-line { margin-top: 4px; font-size: 16px; color: var(--muted); }
+.nav { display: flex; gap: 8px; padding-bottom: 4px; }
+.nav button {
+  width: 40px; height: 40px; border-radius: 50%;
+  border: 0; background: var(--card); cursor: pointer;
+  display: grid; place-items: center;
+}
+.nav button:disabled { opacity: 0.35; cursor: default; }
+.nav svg { width: 18px; height: 18px; stroke: var(--ink); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.card { background: var(--card); border-radius: 20px; padding: 16px; }
+
+/* stats */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); }
+.stat { padding: 0 12px; border-left: 1px solid var(--hair); min-width: 0; }
+.stat:first-child { border-left: 0; padding-left: 4px; }
+.stat b { display: block; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stat b small { font-size: 18px; font-weight: 500; color: var(--muted); }
+.stat span { display: block; font-size: 14px; color: var(--muted); }
+.bar { margin-top: 14px; height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--green); transition: width 0.3s ease; }
+
+/* calendar */
+.cal { padding: 14px 10px 10px; }
+.dow, .grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.dow div { text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); padding-bottom: 8px; }
+.dow div.on { color: var(--ink); }
+.day {
+  position: relative; height: 54px; padding: 0; border: 0; background: none; cursor: pointer;
+  display: grid; place-items: center;
+}
+.day .d {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 17px; font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.day.plan .d { color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--green); }
+.day.done .d { background: var(--green); color: var(--on-green); font-weight: 600; box-shadow: none; }
+.day.today::after {
+  content: ""; position: absolute; bottom: 1px; left: 50%;
+  width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--ink);
+}
+
+/* list */
+.list-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 2px 10px; }
+.list-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.list-head span { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: center; padding: 11px 2px; border-top: 1px solid var(--hair); }
+.check {
+  width: 30px; height: 30px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 1.5px solid var(--green); background: none;
+  display: grid; place-items: center;
+}
+.check svg { width: 16px; height: 16px; fill: none; stroke: var(--on-green); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.row.done .check { background: var(--green); }
+.row.done .check svg { opacity: 1; }
+.row .when { font-size: 16px; font-weight: 600; }
+.row input {
+  display: block; width: 100%; margin-top: 2px; padding: 3px 0;
+  border: 0; border-radius: 4px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 16px;
+}
+.row input::placeholder { color: var(--muted); opacity: 1; }
+.empty { padding: 12px 2px 4px; border-top: 1px solid var(--hair); font-size: 16px; color: var(--muted); }
+
+.status { text-align: center; font-size: 14px; color: var(--muted); min-height: 20px; padding: 0 8px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <div>
+      <div class="eyebrow">Siłownia</div>
+      <h1 id="title"></h1>
+      <div class="plan-line">pon · śr · pt</div>
+    </div>
+    <div class="nav">
+      <button id="prev" type="button" aria-label="Poprzedni miesiąc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+      <button id="next" type="button" aria-label="Następny miesiąc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+    </div>
+  </header>
+
+  <section class="card" aria-label="Podsumowanie">
+    <div class="stats">
+      <div class="stat"><b id="s-month"></b><span>ten miesiąc</span></div>
+      <div class="stat"><b id="s-streak"></b><span>seria</span></div>
+      <div class="stat"><b id="s-total"></b><span>razem</span></div>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+  </section>
+
+  <section class="card cal" aria-label="Kalendarz">
+    <div class="dow" id="dow"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="card" aria-label="Treningi">
+    <div class="list-head"><h2>Treningi</h2><span id="list-count"></span></div>
+    <div id="list"></div>
+  </section>
+
+  <div class="status" id="status" role="status"></div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var PLAN = [0, 2, 4];                       // pon, śr, pt (0 = poniedziałek)
+  var START = new Date(2026, 10, 1);          // listopad 2026
+  var MONTHS = ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"];
+  var MONTHS_GEN = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
+  var DOW = ["Pn", "Wt", "Śr", "Cz", "Pt", "Sb", "Nd"];
+  var DOW_FULL = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"];
+  var LS_KEY = "gym-log-v1";
+  var KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  var state = { done: {}, notes: {} };
+
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var view = new Date(today.getFullYear(), today.getMonth(), 1);
+  if (view < START) view = new Date(START);
+  var LAST = new Date(today.getFullYear() + 1, today.getMonth(), 1);
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function key(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function dow(d) { return (d.getDay() + 6) % 7; }
+  function planned(d) { return PLAN.indexOf(dow(d)) !== -1; }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function setStatus(t) { $("status").textContent = t; }
+
+  /* ---------- zapis ---------- */
+  function clean(data) {
+    var out = { done: {}, notes: {} }, k;
+    var d = data && data.done, n = data && data.notes;
+    if (d && typeof d === "object") for (k in d) if (KEY_RE.test(k) && d[k]) out.done[k] = true;
+    if (n && typeof n === "object") for (k in n) if (KEY_RE.test(k) && typeof n[k] === "string" && n[k]) out.notes[k] = n[k].slice(0, 80);
+    return out;
+  }
+  function readLocal() {
+    try { var raw = localStorage.getItem(LS_KEY); if (raw) state = clean(JSON.parse(raw)); } catch (e) {}
+  }
+  function changed() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(state));
+      setStatus("Zapisane w tym telefonie.");
+    } catch (e) {
+      setStatus("Nie mogę zapisać w tym telefonie. Wyłącz tryb prywatny w Safari.");
+    }
+  }
+
+  /* ---------- akcje ---------- */
+  function toggle(k) {
+    if (state.done[k]) delete state.done[k]; else state.done[k] = true;
+    changed();
+    render();
+  }
+  function setNote(k, v) {
+    v = v.slice(0, 80);
+    if (v) state.notes[k] = v; else delete state.notes[k];
+    changed();
+  }
+
+  /* ---------- widok ---------- */
+  function streak() {
+    var d = new Date(today), n = 0, i;
+    for (i = 0; i < 800 && d >= START; i++) {
+      if (planned(d)) {
+        if (state.done[key(d)]) n++;
+        else if (d.getTime() !== today.getTime()) break;
+      }
+      d.setDate(d.getDate() - 1);
+    }
+    return n;
+  }
+
+  function render() {
+    var y = view.getFullYear(), m = view.getMonth();
+    var days = new Date(y, m + 1, 0).getDate();
+    var i, d, k;
+
+    var title = $("title");
+    title.textContent = MONTHS[m] + " ";
+    title.appendChild(el("span", "yr", String(y)));
+    $("prev").disabled = view <= START;
+    $("next").disabled = view >= LAST;
+
+    var plannedCount = 0, doneCount = 0, rows = [];
+    for (i = 1; i <= days; i++) {
+      d = new Date(y, m, i); k = key(d);
+      if (planned(d)) plannedCount++;
+      if (state.done[k]) doneCount++;
+      if (planned(d) || state.done[k]) rows.push(d);
+    }
+
+    var sm = $("s-month");
+    sm.textContent = String(doneCount);
+    sm.appendChild(el("small", null, " / " + plannedCount));
+    $("s-streak").textContent = String(streak());
+    $("s-total").textContent = String(Object.keys(state.done).length);
+    $("bar").style.width = Math.min(100, plannedCount ? doneCount / plannedCount * 100 : 0) + "%";
+
+    var grid = $("grid");
+    grid.textContent = "";
+    var lead = dow(new Date(y, m, 1));
+    for (i = 0; i < lead; i++) grid.appendChild(el("div"));
+    for (i = 1; i <= days; i++) {
+      d = new Date(y, m, i); k = key(d);
+      var b = el("button", "day" + (planned(d) ? " plan" : "") + (state.done[k] ? " done" : "") + (d.getTime() === today.getTime() ? " today" : ""));
+      b.type = "button";
+      b.dataset.k = k;
+      b.setAttribute("aria-pressed", state.done[k] ? "true" : "false");
+      b.setAttribute("aria-label", i + " " + MONTHS_GEN[m] + (state.done[k] ? ", trening zrobiony" : planned(d) ? ", trening w planie" : ""));
+      b.appendChild(el("span", "d", String(i)));
+      grid.appendChild(b);
+    }
+
+    $("list-count").textContent = doneCount + " z " + plannedCount;
+    var list = $("list");
+    list.textContent = "";
+    if (!rows.length) list.appendChild(el("div", "empty", "Brak treningów w tym miesiącu."));
+    rows.forEach(function (d) {
+      var k = key(d);
+      var row = el("div", "row" + (state.done[k] ? " done" : ""));
+      var c = el("button", "check");
+      c.type = "button";
+      c.dataset.k = k;
+      c.setAttribute("aria-pressed", state.done[k] ? "true" : "false");
+      c.setAttribute("aria-label", "Zaznacz trening " + d.getDate() + " " + MONTHS_GEN[m]);
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      var p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", "M5 12.5l4.5 4.5L19 7.5");
+      svg.appendChild(p); c.appendChild(svg);
+      var box = el("div");
+      box.appendChild(el("div", "when", DOW_FULL[dow(d)] + ", " + d.getDate() + " " + MONTHS_GEN[m]));
+      var inp = el("input");
+      inp.type = "text"; inp.id = "note-" + k; inp.maxLength = 80;
+      inp.placeholder = "Co robiłeś? np. nogi";
+      inp.setAttribute("aria-label", "Notatka do treningu " + d.getDate() + " " + MONTHS_GEN[m]);
+      inp.autocomplete = "off";
+      inp.value = state.notes[k] || "";
+      inp.dataset.k = k;
+      box.appendChild(inp);
+      row.appendChild(c); row.appendChild(box);
+      list.appendChild(row);
+    });
+  }
+
+  /* ---------- start ---------- */
+  DOW.forEach(function (n, i) { $("dow").appendChild(el("div", PLAN.indexOf(i) !== -1 ? "on" : null, n)); });
+  $("grid").addEventListener("click", function (e) {
+    var b = e.target.closest("button.day");
+    if (b) toggle(b.dataset.k);
+  });
+  $("list").addEventListener("click", function (e) {
+    var b = e.target.closest("button.check");
+    if (b) toggle(b.dataset.k);
+  });
+  $("list").addEventListener("input", function (e) {
+    if (e.target.tagName === "INPUT") setNote(e.target.dataset.k, e.target.value);
+  });
+  $("prev").addEventListener("click", function () { if (view > START) { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); render(); } });
+  $("next").addEventListener("click", function () { if (view < LAST) { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); render(); } });
+
+  readLocal();
+  render();
+  setStatus("Zapisane w tym telefonie.");
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  }
+})();
+</script>
+</body>
+</html>
