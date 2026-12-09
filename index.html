@@ -206,6 +206,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 .sets { margin-top: 10px; }
 .set { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 34px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--hair); }
 .set.side { grid-template-columns: 22px 14px minmax(0, 1fr) minmax(0, 1fr) 34px; row-gap: 6px; }
+.set.nokg .num { grid-column: span 2; }
 .set .lr { font-size: 15px; font-weight: 600; color: var(--muted); }
 .set.side .pr { grid-column: 3 / 5; }
 .set .n { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -241,7 +242,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 .edit-item { padding: 8px 0; border-top: 1px solid var(--hair); }
 .edit-item:first-child { border-top: 0; }
 .edit-row { display: flex; gap: 8px; align-items: center; }
-.side-tg { margin-top: 8px; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--hair); background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
+.tgs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.side-tg { height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--hair); background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
 .side-tg.on { border-color: transparent; background: var(--green-soft); color: var(--green); font-weight: 600; }
 .rm { flex: none; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--fill); color: var(--red); font-size: 15px; cursor: pointer; }
 .muted-note { font-size: 15px; color: var(--muted); margin-top: 8px; }
@@ -323,7 +325,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   var KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   var ID_RE = /^[a-z0-9]{1,24}$/;
 
-  var state = { done: {}, notes: {}, log: {}, ex: [], v: 2 };
+  var state = { done: {}, notes: {}, log: {}, ex: [], v: 3 };
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var view = new Date(today.getFullYear(), today.getMonth(), 1);
   if (view < START) view = new Date(START);
@@ -404,12 +406,12 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     if (Array.isArray(ex)) {
       ex.slice(0, 200).forEach(function (e) {
         if (e && typeof e.id === "string" && ID_RE.test(e.id) && typeof e.name === "string" && e.name.trim()) {
-          out.ex.push({ id: e.id, name: e.name.trim().slice(0, 40), hidden: !!e.hidden, side: !!e.side });
+          out.ex.push({ id: e.id, name: e.name.trim().slice(0, 40), hidden: !!e.hidden, side: !!e.side, nokg: !!e.nokg });
         }
       });
     }
     out.ex.forEach(function (e) { if (e.id === "e8" && e.name === "Wyciąg: tyłem do maszyny") e.name = "Biceps na wyciągu (tyłem)"; });
-    if (!out.ex.length) out.ex = DEFAULT_EX.map(function (name, i) { return { id: "e" + (i + 1), name: name, hidden: false, side: i === 6 || i === 7 }; });
+    if (!out.ex.length) out.ex = DEFAULT_EX.map(function (name, i) { return { id: "e" + (i + 1), name: name, hidden: false, side: i === 6 || i === 7, nokg: i === 2 }; });
     if (lg && typeof lg === "object") {
       for (k in lg) {
         if (!KEY_RE.test(k) || !Array.isArray(lg[k])) continue;
@@ -425,7 +427,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         if (day.length) out.log[k] = day;
       }
     }
-    out.v = 2;
+    out.v = 3;
+    if (!(data && data.v >= 3)) out.ex.forEach(function (e) { if (e.id === "e3") e.nokg = true; });
     if (!(data && data.v >= 2)) {
       out.ex.forEach(function (e) { if (e.id === "e7" || e.id === "e8") { e.side = true; mirror(out, e.id); } });
     }
@@ -485,9 +488,10 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     return best;
   }
   function summaryFor(exId, sets) {
-    var e = exById(exId);
-    if (!e || !e.side) return summary(sets);
-    var l = summary(sets), p = summary(sets.map(function (s) { return { r: s.pr, w: s.pw }; }));
+    var e = exById(exId) || {};
+    function pick(a, b) { return sets.map(function (s) { return { r: s[a], w: e.nokg ? null : s[b] }; }); }
+    if (!e.side) return summary(pick("r", "w"));
+    var l = summary(pick("r", "w")), p = summary(pick("pr", "pw"));
     if (l && l === p) return l + " na stronę";
     return [l ? "L: " + l : "", p ? "P: " + p : ""].filter(Boolean).join(" · ");
   }
@@ -504,7 +508,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     return f.map(function (s) {
       if (s.r != null && s.w != null) return s.r + "×" + fmt(s.w);
       return s.r != null ? String(s.r) : fmt(s.w) + " kg";
-    }).join(", ") + (f.some(function (s) { return s.r != null && s.w != null; }) ? " kg" : "");
+    }).join(", ") + (f.some(function (s) { return s.r != null && s.w != null; }) ? " kg" : (f.every(function (s) { return s.w == null; }) ? " powt." : ""));
   }
 
   /* ---------- akcje ---------- */
@@ -620,6 +624,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     // dla każdego ćwiczenia: który wpis i seria to nowy rekord ciężaru
     var res = {};
     (state.log[k] || []).forEach(function (en, i) {
+      if ((exById(en.e) || {}).nokg) return;
       var prev = bestBefore(en.e, k);
       if (prev == null) return;
       var bi = -1, bw = prev;
@@ -670,15 +675,15 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       card.appendChild(h);
 
       var sets = el("div", "sets");
-      var side = !!(exById(en.e) || {}).side;
+      var exo = exById(en.e) || {}, side = !!exo.side, nokg = !!exo.nokg;
       en.s.forEach(function (s, j) {
-        var r = el("div", "set" + (side ? " side" : ""));
+        var r = el("div", "set" + (side ? " side" : "") + (nokg ? " nokg" : ""));
         r.appendChild(el("span", "n", String(j + 1)));
         var ph = last && (last[j] || last[last.length - 1]);
         var nr = "seria " + (j + 1) + (side ? ", lewa" : "");
         if (side) r.appendChild(el("span", "lr", "L"));
         r.appendChild(numField("r", i, j, s.r, ph ? ph.r : null, "powt.", "numeric", "Powtórzenia, " + nr));
-        r.appendChild(numField("w", i, j, s.w, ph ? ph.w : null, "kg", "decimal", "Ciężar w kg, " + nr));
+        if (!nokg) r.appendChild(numField("w", i, j, s.w, ph ? ph.w : null, "kg", "decimal", "Ciężar w kg, " + nr));
         var x = btn("set-x", "×", "del-set", { i: i, j: j });
         x.setAttribute("aria-label", "Usuń serię " + (j + 1));
         r.appendChild(x);
@@ -686,7 +691,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
           r.appendChild(el("span"));
           r.appendChild(el("span", "lr", "P"));
           r.appendChild(numField("pr", i, j, s.pr, ph ? ph.pr : null, "powt.", "numeric", "Powtórzenia, seria " + (j + 1) + ", prawa"));
-          r.appendChild(numField("pw", i, j, s.pw, ph ? ph.pw : null, "kg", "decimal", "Ciężar w kg, seria " + (j + 1) + ", prawa"));
+          if (!nokg) r.appendChild(numField("pw", i, j, s.pw, ph ? ph.pw : null, "kg", "decimal", "Ciężar w kg, seria " + (j + 1) + ", prawa"));
           r.appendChild(el("span"));
         }
         if (prs[i] === j) r.appendChild(el("span", "pr", "Rekord"));
@@ -720,7 +725,11 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         item.appendChild(row);
         var tg = btn("side-tg" + (e.side ? " on" : ""), (e.side ? "✓ " : "") + "Lewa i prawa osobno", "toggle-side", { id: e.id });
         tg.setAttribute("aria-pressed", e.side ? "true" : "false");
-        item.appendChild(tg);
+        var tk = btn("side-tg" + (e.nokg ? " on" : ""), (e.nokg ? "✓ " : "") + "Bez ciężaru", "toggle-nokg", { id: e.id });
+        tk.setAttribute("aria-pressed", e.nokg ? "true" : "false");
+        var tgs = el("div", "tgs");
+        tgs.appendChild(tg); tgs.appendChild(tk);
+        item.appendChild(tgs);
         box.appendChild(item);
       });
       add.appendChild(box);
@@ -839,6 +848,10 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       case "toggle-side":
         var te = exById(ds.id);
         if (te) { te.side = !te.side; if (te.side) mirror(state, te.id); changed(); }
+        break;
+      case "toggle-nokg":
+        var tn = exById(ds.id);
+        if (tn) { tn.nokg = !tn.nokg; changed(); }
         break;
       case "hide-ex":
         var e = exById(ds.id);
