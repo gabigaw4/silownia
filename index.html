@@ -180,7 +180,31 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 .done-btn.on { color: var(--green); font-weight: 600; }
 
 .ex-head { display: flex; align-items: center; gap: 12px; }
-.ex-head .txt { flex: 1; min-width: 0; }
+.ex-head .txt { flex: 1; min-width: 0; display: block; }
+.ex-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.ex-open .ex-name, .ex-open .ex-last, .ex-open .ex-more { display: block; }
+.ex-more { margin-top: 2px; font-size: 15px; color: var(--green); }
+.ex-title { display: flex; align-items: center; gap: 12px; padding: 0 4px; }
+.ex-title h1 { margin: 0; font-size: 26px; }
+.mets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.met { background: var(--card); border-radius: 20px; padding: 14px 16px; min-width: 0; }
+.met span { display: block; font-size: 15px; color: var(--muted); }
+.met b { display: block; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.met b small { font-size: 17px; font-weight: 500; color: var(--muted); }
+.met b.up { color: var(--green); }
+.ch { display: block; width: 100%; height: auto; margin-top: 8px; }
+.ch text { font-size: 13px; fill: var(--muted); font-family: inherit; }
+.ch .gl { stroke: var(--hair); stroke-width: 1; }
+.ch .ln { fill: none; stroke: var(--green); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.ch .ar { fill: var(--green); opacity: 0.12; }
+.ch .pt { fill: var(--green); }
+.ch .lv { font-size: 14px; font-weight: 600; fill: var(--ink); }
+.cap { font-size: 15px; color: var(--muted); }
+.hrow { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--hair); font-size: 16px; }
+.hrow span:first-child { flex: none; color: var(--muted); }
+.hrow span:last-child { text-align: right; }
+.tg-lab { align-self: center; font-size: 15px; color: var(--muted); margin-right: 2px; }
+.new-sc { display: flex; gap: 8px; margin-top: 8px; }
 .ic { flex: none; width: 48px; height: 48px; border-radius: 12px; background: var(--green-soft); display: grid; place-items: center; }
 .ic svg { width: 42px; height: 42px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .ic .f { stroke: var(--ic-fig); stroke-width: 2.6; }
@@ -204,11 +228,16 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 }
 .ex-del.sure { background: var(--red); color: #fff; }
 .sets { margin-top: 10px; }
-.set { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 34px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--hair); }
-.set.side { grid-template-columns: 22px 14px minmax(0, 1fr) minmax(0, 1fr) 34px; row-gap: 6px; }
+.set { display: grid; grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1.8fr) 28px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--hair); }
+.set.side { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.8fr) 28px; row-gap: 6px; }
 .set.nokg .num { grid-column: span 2; }
 .set .lr { font-size: 15px; font-weight: 600; color: var(--muted); }
-.set.side .pr { grid-column: 3 / 5; }
+.nl { display: flex; justify-content: space-between; align-items: center; }
+.stp { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.stp .num { flex: 1; padding: 0 8px; }
+.stp .num input { font-size: 17px; }
+.stp-b { flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
+.stp-b:active { background: var(--green-soft); }
 .set .n { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .num { position: relative; display: flex; align-items: center; height: 44px; border-radius: 12px; background: var(--fill); padding: 0 10px; gap: 4px; min-width: 0; }
 .num input {
@@ -219,7 +248,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 .num span { flex: none; font-size: 15px; color: var(--muted); }
 .num:focus-within { box-shadow: inset 0 0 0 2px var(--green); }
 .set-x {
-  width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--muted);
+  width: 28px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted);
   font-size: 22px; line-height: 1; cursor: pointer;
 }
 .pr { grid-column: 2 / 4; justify-self: end; margin-top: -2px; font-size: 14px; font-weight: 600; color: var(--green); background: var(--green-soft); padding: 2px 10px; border-radius: 10px; }
@@ -292,6 +321,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   </div>
 
   <div class="view" id="dayview" hidden></div>
+  <div class="view" id="exview" hidden></div>
 </main>
 
 <script>
@@ -308,6 +338,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     "Wyciskanie na ławce", "Podciąganie", "Dipy", "Rozpiętki na maszynie", "Odwrotne rozpiętki",
     "Wyciąg: przyciąganie do siebie", "Wznosy bokiem na wyciągu", "Biceps na wyciągu (tyłem)", "Prostowanie ramion na wyciągu"
   ];
+  var MONTHS_SHORT = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
   var POST = "M7 6V42M3 42H11";
   var ICONS = {
     e1: { e: "M9 35H37M13 35V41M33 35V41", o: [21, 13, 4.5], h: [13, 30], f: "M17 31H31L37 27L40 41M21 31V17", a: "M30 22V12M27.5 14.5L30 12L32.5 14.5" },
@@ -406,12 +437,19 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     if (Array.isArray(ex)) {
       ex.slice(0, 200).forEach(function (e) {
         if (e && typeof e.id === "string" && ID_RE.test(e.id) && typeof e.name === "string" && e.name.trim()) {
-          out.ex.push({ id: e.id, name: e.name.trim().slice(0, 40), hidden: !!e.hidden, side: !!e.side, nokg: !!e.nokg });
+          var st = parseNum(e.step), sc = [];
+          (Array.isArray(e.scale) ? e.scale : []).slice(0, 60).forEach(function (x) {
+            x = parseNum(x);
+            if (x != null && x > 0 && sc.indexOf(x) < 0) sc.push(x);
+          });
+          sc.sort(function (a, b) { return a - b; });
+          out.ex.push({ id: e.id, name: e.name.trim().slice(0, 40), hidden: !!e.hidden, side: !!e.side, nokg: !!e.nokg,
+            step: st != null && st > 0 && st <= 100 ? st : 2.5, sm: !!e.sm, scale: sc });
         }
       });
     }
     out.ex.forEach(function (e) { if (e.id === "e8" && e.name === "Wyciąg: tyłem do maszyny") e.name = "Biceps na wyciągu (tyłem)"; });
-    if (!out.ex.length) out.ex = DEFAULT_EX.map(function (name, i) { return { id: "e" + (i + 1), name: name, hidden: false, side: i === 6 || i === 7, nokg: i === 2 }; });
+    if (!out.ex.length) out.ex = DEFAULT_EX.map(function (name, i) { return { id: "e" + (i + 1), name: name, hidden: false, side: i === 6 || i === 7, nokg: i === 2, step: 2.5, sm: false, scale: [] }; });
     if (lg && typeof lg === "object") {
       for (k in lg) {
         if (!KEY_RE.test(k) || !Array.isArray(lg[k])) continue;
@@ -613,6 +651,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     window.scrollTo(0, 0);
   }
   function closeDay() {
+    if (openKey && state.log[openKey] && !state.log[openKey].length) delete state.log[openKey];
     openKey = null;
     $("dayview").hidden = true;
     $("home").hidden = false;
@@ -665,12 +704,16 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       var card = el("section", "card");
       card.dataset.i = i;
       var h = el("div", "ex-head");
-      h.appendChild(icon(en.e));
-      var ht = el("div", "txt");
-      ht.appendChild(el("div", "ex-name", exName(en.e)));
+      var ob = btn("ex-open", null, "open-ex", { id: en.e });
+      ob.setAttribute("aria-label", "Postęp: " + exName(en.e));
+      ob.appendChild(icon(en.e));
+      var ht = el("span", "txt");
+      ht.appendChild(el("span", "ex-name", exName(en.e)));
       var last = lastSets(en.e, k);
-      ht.appendChild(el("div", "ex-last", last ? "Ostatnio: " + summaryFor(en.e, last) : "Pierwszy raz"));
-      h.appendChild(ht);
+      ht.appendChild(el("span", "ex-last", last ? "Ostatnio: " + summaryFor(en.e, last) : "Pierwszy raz"));
+      ht.appendChild(el("span", "ex-more", "Zobacz postęp ›"));
+      ob.appendChild(ht);
+      h.appendChild(ob);
       h.appendChild(btn("ex-del" + (ui.sureDel === i ? " sure" : ""), ui.sureDel === i ? "Na pewno?" : "Usuń", "del-ex", { i: i }));
       card.appendChild(h);
 
@@ -678,20 +721,26 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       var exo = exById(en.e) || {}, side = !!exo.side, nokg = !!exo.nokg;
       en.s.forEach(function (s, j) {
         var r = el("div", "set" + (side ? " side" : "") + (nokg ? " nokg" : ""));
-        r.appendChild(el("span", "n", String(j + 1)));
         var ph = last && (last[j] || last[last.length - 1]);
         var nr = "seria " + (j + 1) + (side ? ", lewa" : "");
-        if (side) r.appendChild(el("span", "lr", "L"));
+        if (side) {
+          var nl = el("span", "nl");
+          nl.appendChild(el("span", "n", String(j + 1)));
+          nl.appendChild(el("span", "lr", "L"));
+          r.appendChild(nl);
+        } else r.appendChild(el("span", "n", String(j + 1)));
         r.appendChild(numField("r", i, j, s.r, ph ? ph.r : null, "powt.", "numeric", "Powtórzenia, " + nr));
-        if (!nokg) r.appendChild(numField("w", i, j, s.w, ph ? ph.w : null, "kg", "decimal", "Ciężar w kg, " + nr));
+        if (!nokg) r.appendChild(kgField("w", i, j, s.w, ph ? ph.w : null, "Ciężar w kg, " + nr));
         var x = btn("set-x", "×", "del-set", { i: i, j: j });
         x.setAttribute("aria-label", "Usuń serię " + (j + 1));
         r.appendChild(x);
         if (side) {
-          r.appendChild(el("span"));
-          r.appendChild(el("span", "lr", "P"));
+          var pl = el("span", "nl");
+          pl.appendChild(el("span"));
+          pl.appendChild(el("span", "lr", "P"));
+          r.appendChild(pl);
           r.appendChild(numField("pr", i, j, s.pr, ph ? ph.pr : null, "powt.", "numeric", "Powtórzenia, seria " + (j + 1) + ", prawa"));
-          if (!nokg) r.appendChild(numField("pw", i, j, s.pw, ph ? ph.pw : null, "kg", "decimal", "Ciężar w kg, seria " + (j + 1) + ", prawa"));
+          if (!nokg) r.appendChild(kgField("pw", i, j, s.pw, ph ? ph.pw : null, "Ciężar w kg, seria " + (j + 1) + ", prawa"));
           r.appendChild(el("span"));
         }
         if (prs[i] === j) r.appendChild(el("span", "pr", "Rekord"));
@@ -730,6 +779,37 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         var tgs = el("div", "tgs");
         tgs.appendChild(tg); tgs.appendChild(tk);
         item.appendChild(tgs);
+        if (!e.nokg) {
+          var sr = el("div", "tgs");
+          sr.appendChild(el("span", "tg-lab", "Skok kg"));
+          [1, 2, 2.5, 5].forEach(function (v) {
+            sr.appendChild(btn("side-tg" + (!e.sm && e.step === v ? " on" : ""), fmt(v), "set-step", { id: e.id, v: v }));
+          });
+          sr.appendChild(btn("side-tg" + (e.sm ? " on" : ""), "Skala z maszyny", "set-scale", { id: e.id }));
+          item.appendChild(sr);
+          if (e.sm) {
+            if (e.scale.length) {
+              var sv = el("div", "tgs");
+              e.scale.forEach(function (v) {
+                var c = btn("side-tg on", fmt(v) + " ×", "rm-scale", { id: e.id, v: v });
+                c.setAttribute("aria-label", "Usuń " + fmt(v) + " kg ze skali");
+                sv.appendChild(c);
+              });
+              item.appendChild(sv);
+            }
+            var sf = el("form", "new-sc");
+            sf.dataset.id = e.id;
+            var si = el("input", "field");
+            si.type = "text"; si.inputMode = "decimal"; si.id = "sc-in-" + e.id; si.maxLength = 6;
+            si.placeholder = "Ciężar z maszyny, np. 7,5";
+            si.setAttribute("aria-label", "Ciężar ze skali maszyny w kg"); si.autocomplete = "off";
+            sf.appendChild(si);
+            var sb2 = el("button", "btn", "Dodaj"); sb2.type = "submit";
+            sf.appendChild(sb2);
+            item.appendChild(sf);
+            item.appendChild(el("p", "muted-note", "Dodaj po kolei ciężary z maszyny. Plus i minus będą skakać po tych liczbach."));
+          }
+        }
         box.appendChild(item);
       });
       add.appendChild(box);
@@ -778,6 +858,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     v.appendChild(nc);
 
     if (ui.addingCustom && !ui.editList) { var nf = $("new-ex-name"); if (nf) nf.focus(); }
+    if (ui.focusSc) { var fs = $("sc-in-" + ui.focusSc); ui.focusSc = null; if (fs) fs.focus(); }
   }
 
   function numField(f, i, j, val, ph, unit, mode, label) {
@@ -811,16 +892,199 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     });
   }
 
+  function kgField(f, i, j, val, ph, label) {
+    var w = el("div", "stp");
+    var m = btn("stp-b", "−", "step", { i: i, j: j, f: f, dir: -1 });
+    m.setAttribute("aria-label", "Mniej kg");
+    var p = btn("stp-b", "+", "step", { i: i, j: j, f: f, dir: 1 });
+    p.setAttribute("aria-label", "Więcej kg");
+    w.appendChild(m);
+    w.appendChild(numField(f, i, j, val, ph, "kg", "decimal", label));
+    w.appendChild(p);
+    return w;
+  }
+
+  function stepKg(ds) {
+    var en = state.log[openKey] && state.log[openKey][+ds.i], s = en && en.s[+ds.j];
+    if (!s) return;
+    var ex = exById(en.e) || {}, f = ds.f, dir = +ds.dir, cur = s[f], v, q;
+    var inp = $("f-" + f + "-" + ds.i + "-" + ds.j);
+    var sc = ex.sm && ex.scale && ex.scale.length ? ex.scale : null, st = ex.step || 2.5;
+    if (cur == null) {
+      var fb = inp ? parseNum(inp.placeholder) : null;      // zaczynamy od ciężaru z ostatniego razu
+      v = fb != null ? fb : (sc ? sc[0] : (dir > 0 ? st : 0));
+    } else if (sc) {
+      v = cur;
+      if (dir > 0) { for (q = 0; q < sc.length; q++) if (sc[q] > cur + 1e-9) { v = sc[q]; break; } }
+      else { for (q = sc.length - 1; q >= 0; q--) if (sc[q] < cur - 1e-9) { v = sc[q]; break; } }
+    } else v = Math.max(0, cur + dir * st);
+    v = Math.min(Math.round(v * 100) / 100, 9999);
+    s[f] = v;
+    if (inp) inp.value = fmt(v);
+    updatePR();
+    changed();
+  }
+
+  function addScale(id) {
+    var ex = exById(id), inp = $("sc-in-" + id), n = inp ? parseNum(inp.value) : null;
+    if (!ex) return;
+    if (n == null || n <= 0) { if (inp) inp.focus(); return; }
+    if (ex.scale.indexOf(n) < 0 && ex.scale.length < 60) { ex.scale.push(n); ex.scale.sort(function (a, b) { return a - b; }); }
+    ui.focusSc = id;
+    changed();
+    renderDay();
+  }
+
+  /* ---------- postęp ćwiczenia ---------- */
+  var exKey = null;
+  function sessions(exId, useReps) {
+    var out = [];
+    Object.keys(state.log).sort().forEach(function (dk) {
+      state.log[dk].forEach(function (en) {
+        if (en.e !== exId) return;
+        var f = filled(en.s), top = null;
+        if (!f.length) return;
+        f.forEach(function (s) {
+          (useReps ? [s.r, s.pr] : [s.w, s.pw]).forEach(function (x) { if (x != null && (top == null || x > top)) top = x; });
+        });
+        out.push({ k: dk, sets: f, top: top });
+      });
+    });
+    return out;
+  }
+  function shortDate(k) { var d = fromKey(k); return d.getDate() + " " + MONTHS_SHORT[d.getMonth()]; }
+
+  function chart(pts) {
+    var NS = "http://www.w3.org/2000/svg", L = 34, R = 308, T = 28, B = 118, i;
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 320 150");
+    svg.setAttribute("class", "ch");
+    svg.setAttribute("role", "img");
+    function add(tag, cls, attrs, text) {
+      var n = document.createElementNS(NS, tag);
+      if (cls) n.setAttribute("class", cls);
+      for (var a in attrs) n.setAttribute(a, attrs[a]);
+      if (text != null) n.textContent = text;
+      svg.appendChild(n);
+      return n;
+    }
+    var vals = pts.map(function (p) { return p.top; });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    if (hi === lo) { lo = Math.max(0, lo - 5); hi = hi + 5; }
+    var steps = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 500], st = 1000;
+    for (i = 0; i < steps.length; i++) if ((hi - lo) / steps[i] <= 3) { st = steps[i]; break; }
+    var y0 = Math.floor(lo / st + 1e-9) * st, y1 = Math.ceil(hi / st - 1e-9) * st;
+    if (y1 <= y0) y1 = y0 + st;
+    function Y(v) { return Math.round((B - (v - y0) / (y1 - y0) * (B - T)) * 10) / 10; }
+    function X(n) { return pts.length === 1 ? (L + R) / 2 : Math.round((L + 8 + n * (R - L - 8) / (pts.length - 1)) * 10) / 10; }
+    for (var v = y0; v <= y1 + 1e-9; v += st) {
+      add("line", "gl", { x1: L, y1: Y(v), x2: 316, y2: Y(v) });
+      add("text", null, { x: 0, y: Y(v) + 4 }, fmt(Math.round(v * 100) / 100));
+    }
+    var line = pts.map(function (p, n) { return X(n) + "," + Y(p.top); });
+    if (pts.length > 1) {
+      add("polygon", "ar", { points: line.join(" ") + " " + X(pts.length - 1) + "," + B + " " + X(0) + "," + B });
+      add("polyline", "ln", { points: line.join(" ") });
+    }
+    pts.forEach(function (p, n) {
+      var lastPt = n === pts.length - 1;
+      if (lastPt || pts.length <= 24) add("circle", "pt", { cx: X(n), cy: Y(p.top), r: lastPt ? 5.5 : 3 });
+    });
+    var lp = pts[pts.length - 1], lx = X(pts.length - 1);
+    var down = pts.length > 1 && pts[pts.length - 2].top > lp.top;   // linia opada: podpis pod linią, nie na niej
+    add("text", "lv", { x: pts.length === 1 ? lx : lx - 10, y: down ? Math.min(Y(lp.top) + 20, B - 4) : Y(lp.top) - 10, "text-anchor": pts.length === 1 ? "middle" : "end" }, fmt(lp.top));
+    add("text", null, { x: pts.length === 1 ? lx : L + 8, y: 144, "text-anchor": pts.length === 1 ? "middle" : "start" }, shortDate(pts[0].k));
+    if (pts.length > 1) add("text", null, { x: 316, y: 144, "text-anchor": "end" }, shortDate(lp.k));
+    svg.setAttribute("aria-label", "Wykres: od " + fmt(pts[0].top) + " do " + fmt(lp.top));
+    return svg;
+  }
+
+  function renderEx() {
+    var v = $("exview"), ex = exById(exKey) || {}, useReps = !!ex.nokg;
+    var all = sessions(exKey, useReps);
+    if (!useReps && all.length && all.every(function (x) { return x.top == null; })) { useReps = true; all = sessions(exKey, true); }
+    var pts = all.filter(function (x) { return x.top != null; });
+    var unit = useReps ? "powt." : "kg";
+    v.textContent = "";
+
+    var back = btn("back", null, "ex-back");
+    back.appendChild(svgPath("M15 5l-7 7 7 7"));
+    back.appendChild(document.createTextNode("Wróć"));
+    v.appendChild(back);
+
+    var t = el("div", "ex-title");
+    t.appendChild(icon(exKey));
+    t.appendChild(el("h1", null, exName(exKey)));
+    v.appendChild(t);
+
+    if (!pts.length) {
+      var none = el("section", "card");
+      none.appendChild(el("div", "cap", "Brak wpisów. Dodaj to ćwiczenie do treningu i wpisz serie, a tutaj pojawi się wykres."));
+      v.appendChild(none);
+      return;
+    }
+
+    var best = Math.max.apply(null, pts.map(function (p) { return p.top; }));
+    var diff = Math.round((pts[pts.length - 1].top - pts[0].top) * 100) / 100;
+    var mets = el("div", "mets");
+    function met(label, value, cls, u) {
+      var m = el("div", "met");
+      m.appendChild(el("span", null, label));
+      var b = el("b", cls, value + " ");
+      if (u) b.appendChild(el("small", null, u));
+      m.appendChild(b);
+      mets.appendChild(m);
+    }
+    met("Najlepszy wynik", fmt(best), null, unit);
+    if (pts.length > 1) met("Od początku", (diff > 0 ? "+" : diff < 0 ? "−" : "") + fmt(Math.abs(diff)), diff > 0 ? "up" : null, unit);
+    else met("Treningi", "1", null, null);
+    v.appendChild(mets);
+
+    var cc = el("section", "card");
+    cc.appendChild(el("div", "cap", useReps ? "Najwięcej powtórzeń w serii" : "Najcięższa seria w treningu (kg)"));
+    cc.appendChild(chart(pts));
+    v.appendChild(cc);
+
+    var hc = el("section", "card");
+    var hh = el("div", "list-head");
+    hh.appendChild(el("h2", null, "Historia"));
+    hh.appendChild(el("span", null, String(all.length)));
+    hc.appendChild(hh);
+    all.slice().reverse().slice(0, 40).forEach(function (se) {
+      var d = fromKey(se.k), row = el("div", "hrow");
+      row.appendChild(el("span", null, d.getDate() + " " + MONTHS_GEN[d.getMonth()]));
+      row.appendChild(el("span", null, summaryFor(exKey, se.sets)));
+      hc.appendChild(row);
+    });
+    v.appendChild(hc);
+  }
+  function openEx(id) {
+    exKey = id;
+    $("dayview").hidden = true;
+    $("exview").hidden = false;
+    renderEx();
+    window.scrollTo(0, 0);
+  }
+  function closeEx() {
+    exKey = null;
+    $("exview").hidden = true;
+    $("dayview").hidden = false;
+    renderDay();
+    window.scrollTo(0, 0);
+  }
+
   function dayAction(act, ds) {
     var k = openKey, entries = state.log[k] || (state.log[k] = []);
     var i = ds.i != null ? +ds.i : -1;
+    if (act === "step") { stepKg(ds); return; }
     if (act !== "del-ex") ui.sureDel = -1;
     switch (act) {
       case "back": closeDay(); return;
       case "done": toggle(k); break;
       case "add-ex":
         if (!exById(ds.id)) return;
-        entries.push({ e: ds.id, s: [{ r: null, w: null, pr: null, pw: null }] });
+        var pv = lastSets(ds.id, k), p0 = pv && pv[0], ax = exById(ds.id);
+        entries.push({ e: ds.id, s: [{ r: null, w: p0 && !ax.nokg ? p0.w : null, pr: null, pw: p0 && !ax.nokg && ax.side ? p0.pw : null }] });
         if (!state.done[k]) state.done[k] = true;
         ui.addingCustom = false;
         changed();
@@ -853,6 +1117,19 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         var tn = exById(ds.id);
         if (tn) { tn.nokg = !tn.nokg; changed(); }
         break;
+      case "set-step":
+        var ts = exById(ds.id);
+        if (ts) { ts.step = +ds.v; ts.sm = false; changed(); }
+        break;
+      case "set-scale":
+        var tc = exById(ds.id);
+        if (tc) { tc.sm = true; ui.focusSc = ds.id; changed(); }
+        break;
+      case "rm-scale":
+        var tr = exById(ds.id);
+        if (tr) { tr.scale = tr.scale.filter(function (x) { return x !== +ds.v; }); changed(); }
+        break;
+      case "open-ex": openEx(ds.id); return;
       case "hide-ex":
         var e = exById(ds.id);
         if (e) { e.hidden = true; changed(); }
@@ -881,6 +1158,10 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   $("prev").addEventListener("click", function () { if (view > START) { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); renderHome(); } });
   $("next").addEventListener("click", function () { if (view < LAST) { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); renderHome(); } });
 
+  $("exview").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-act]");
+    if (b && b.dataset.act === "ex-back") closeEx();
+  });
   var dv = $("dayview");
   dv.addEventListener("click", function (e) {
     var b = e.target.closest("button[data-act]");
@@ -888,13 +1169,14 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   });
   dv.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (e.target.classList.contains("new-sc")) { addScale(e.target.dataset.id); return; }
     var f = $("new-ex-name");
     var name = f ? f.value.trim().slice(0, 40) : "";
     if (!name) { if (f) f.focus(); return; }
     var found = null;
     state.ex.forEach(function (x) { if (x.name.toLowerCase() === name.toLowerCase()) found = x; });
     if (found) found.hidden = false;
-    else { found = { id: newId(), name: name, hidden: false }; state.ex.push(found); }
+    else { found = { id: newId(), name: name, hidden: false, side: false, nokg: false, step: 2.5, sm: false, scale: [] }; state.ex.push(found); }
     dayAction("add-ex", { id: found.id });
   });
   dv.addEventListener("input", function (e) {
