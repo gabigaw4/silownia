@@ -205,6 +205,9 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 .ex-del.sure { background: var(--red); color: #fff; }
 .sets { margin-top: 10px; }
 .set { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 34px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--hair); }
+.set.side { grid-template-columns: 22px 14px minmax(0, 1fr) minmax(0, 1fr) 34px; row-gap: 6px; }
+.set .lr { font-size: 15px; font-weight: 600; color: var(--muted); }
+.set.side .pr { grid-column: 3 / 5; }
 .set .n { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .num { position: relative; display: flex; align-items: center; height: 44px; border-radius: 12px; background: var(--fill); padding: 0 10px; gap: 4px; min-width: 0; }
 .num input {
@@ -235,8 +238,11 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--green); color: var(--on-green);
   font-size: 16px; font-weight: 600; cursor: pointer;
 }
-.edit-row { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--hair); }
-.edit-row:first-child { border-top: 0; }
+.edit-item { padding: 8px 0; border-top: 1px solid var(--hair); }
+.edit-item:first-child { border-top: 0; }
+.edit-row { display: flex; gap: 8px; align-items: center; }
+.side-tg { margin-top: 8px; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--hair); background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
+.side-tg.on { border-color: transparent; background: var(--green-soft); color: var(--green); font-weight: 600; }
 .rm { flex: none; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--fill); color: var(--red); font-size: 15px; cursor: pointer; }
 .muted-note { font-size: 15px; color: var(--muted); margin-top: 8px; }
 
@@ -317,7 +323,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   var KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   var ID_RE = /^[a-z0-9]{1,24}$/;
 
-  var state = { done: {}, notes: {}, log: {}, ex: [] };
+  var state = { done: {}, notes: {}, log: {}, ex: [], v: 2 };
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var view = new Date(today.getFullYear(), today.getMonth(), 1);
   if (view < START) view = new Date(START);
@@ -398,12 +404,12 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     if (Array.isArray(ex)) {
       ex.slice(0, 200).forEach(function (e) {
         if (e && typeof e.id === "string" && ID_RE.test(e.id) && typeof e.name === "string" && e.name.trim()) {
-          out.ex.push({ id: e.id, name: e.name.trim().slice(0, 40), hidden: !!e.hidden });
+          out.ex.push({ id: e.id, name: e.name.trim().slice(0, 40), hidden: !!e.hidden, side: !!e.side });
         }
       });
     }
     out.ex.forEach(function (e) { if (e.id === "e8" && e.name === "Wyciąg: tyłem do maszyny") e.name = "Biceps na wyciągu (tyłem)"; });
-    if (!out.ex.length) out.ex = DEFAULT_EX.map(function (name, i) { return { id: "e" + (i + 1), name: name, hidden: false }; });
+    if (!out.ex.length) out.ex = DEFAULT_EX.map(function (name, i) { return { id: "e" + (i + 1), name: name, hidden: false, side: i === 6 || i === 7 }; });
     if (lg && typeof lg === "object") {
       for (k in lg) {
         if (!KEY_RE.test(k) || !Array.isArray(lg[k])) continue;
@@ -412,14 +418,25 @@ h1 .yr { color: var(--muted); font-weight: 400; }
           if (!en || typeof en.e !== "string" || !ID_RE.test(en.e)) return;
           var sets = [];
           (Array.isArray(en.s) ? en.s : []).slice(0, 30).forEach(function (s) {
-            sets.push({ r: parseNum(s && s.r), w: parseNum(s && s.w) });
+            sets.push({ r: parseNum(s && s.r), w: parseNum(s && s.w), pr: parseNum(s && s.pr), pw: parseNum(s && s.pw) });
           });
           day.push({ e: en.e, s: sets });
         });
         if (day.length) out.log[k] = day;
       }
     }
+    out.v = 2;
+    if (!(data && data.v >= 2)) {
+      out.ex.forEach(function (e) { if (e.id === "e7" || e.id === "e8") { e.side = true; mirror(out, e.id); } });
+    }
     return out;
+  }
+  function mirror(st, exId) {
+    // serie wpisane jako jedna liczba stają się takie same dla lewej i prawej
+    for (var k in st.log) st.log[k].forEach(function (en) {
+      if (en.e !== exId) return;
+      en.s.forEach(function (s) { if (s.pr == null && s.pw == null) { s.pr = s.r; s.pw = s.w; } });
+    });
   }
   function readLocal() {
     try { var raw = localStorage.getItem(LS_KEY); state = clean(raw ? JSON.parse(raw) : null); }
@@ -440,7 +457,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     return null;
   }
   function exName(id) { var e = exById(id); return e ? e.name : "Ćwiczenie"; }
-  function filled(sets) { return sets.filter(function (s) { return s.r != null || s.w != null; }); }
+  function filled(sets) { return sets.filter(function (s) { return s.r != null || s.w != null || s.pr != null || s.pw != null; }); }
   function dayKeysBefore(k) {
     return Object.keys(state.log).filter(function (x) { return x < k; }).sort().reverse();
   }
@@ -459,13 +476,23 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     dayKeysBefore(k).forEach(function (dk) {
       state.log[dk].forEach(function (en) {
         if (en.e !== exId) return;
-        en.s.forEach(function (s) { if (s.w != null && (best == null || s.w > best)) best = s.w; });
+        en.s.forEach(function (s) {
+          if (s.w != null && (best == null || s.w > best)) best = s.w;
+          if (s.pw != null && (best == null || s.pw > best)) best = s.pw;
+        });
       });
     });
     return best;
   }
+  function summaryFor(exId, sets) {
+    var e = exById(exId);
+    if (!e || !e.side) return summary(sets);
+    var l = summary(sets), p = summary(sets.map(function (s) { return { r: s.pr, w: s.pw }; }));
+    if (l && l === p) return l + " na stronę";
+    return [l ? "L: " + l : "", p ? "P: " + p : ""].filter(Boolean).join(" · ");
+  }
   function summary(sets) {
-    var f = filled(sets);
+    var f = sets.filter(function (s) { return s.r != null || s.w != null; });
     if (!f.length) return "";
     var same = f.every(function (s) { return s.r === f[0].r && s.w === f[0].w; });
     function one(s) {
@@ -596,7 +623,10 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       var prev = bestBefore(en.e, k);
       if (prev == null) return;
       var bi = -1, bw = prev;
-      en.s.forEach(function (s, j) { if (s.w != null && s.w > bw) { bw = s.w; bi = j; } });
+      en.s.forEach(function (s, j) {
+        var m = Math.max(s.w == null ? -1 : s.w, s.pw == null ? -1 : s.pw);
+        if (m > bw) { bw = m; bi = j; }
+      });
       if (bi >= 0) res[i] = bi;
     });
     return res;
@@ -634,21 +664,31 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       var ht = el("div", "txt");
       ht.appendChild(el("div", "ex-name", exName(en.e)));
       var last = lastSets(en.e, k);
-      ht.appendChild(el("div", "ex-last", last ? "Ostatnio: " + summary(last) : "Pierwszy raz"));
+      ht.appendChild(el("div", "ex-last", last ? "Ostatnio: " + summaryFor(en.e, last) : "Pierwszy raz"));
       h.appendChild(ht);
       h.appendChild(btn("ex-del" + (ui.sureDel === i ? " sure" : ""), ui.sureDel === i ? "Na pewno?" : "Usuń", "del-ex", { i: i }));
       card.appendChild(h);
 
       var sets = el("div", "sets");
+      var side = !!(exById(en.e) || {}).side;
       en.s.forEach(function (s, j) {
-        var r = el("div", "set");
+        var r = el("div", "set" + (side ? " side" : ""));
         r.appendChild(el("span", "n", String(j + 1)));
         var ph = last && (last[j] || last[last.length - 1]);
-        r.appendChild(numField("r", i, j, s.r, ph ? ph.r : null, "powt.", "numeric", "Powtórzenia, seria " + (j + 1)));
-        r.appendChild(numField("w", i, j, s.w, ph ? ph.w : null, "kg", "decimal", "Ciężar w kg, seria " + (j + 1)));
+        var nr = "seria " + (j + 1) + (side ? ", lewa" : "");
+        if (side) r.appendChild(el("span", "lr", "L"));
+        r.appendChild(numField("r", i, j, s.r, ph ? ph.r : null, "powt.", "numeric", "Powtórzenia, " + nr));
+        r.appendChild(numField("w", i, j, s.w, ph ? ph.w : null, "kg", "decimal", "Ciężar w kg, " + nr));
         var x = btn("set-x", "×", "del-set", { i: i, j: j });
         x.setAttribute("aria-label", "Usuń serię " + (j + 1));
         r.appendChild(x);
+        if (side) {
+          r.appendChild(el("span"));
+          r.appendChild(el("span", "lr", "P"));
+          r.appendChild(numField("pr", i, j, s.pr, ph ? ph.pr : null, "powt.", "numeric", "Powtórzenia, seria " + (j + 1) + ", prawa"));
+          r.appendChild(numField("pw", i, j, s.pw, ph ? ph.pw : null, "kg", "decimal", "Ciężar w kg, seria " + (j + 1) + ", prawa"));
+          r.appendChild(el("span"));
+        }
         if (prs[i] === j) r.appendChild(el("span", "pr", "Rekord"));
         sets.appendChild(r);
       });
@@ -676,7 +716,12 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         inp.autocomplete = "off";
         row.appendChild(inp);
         row.appendChild(btn("rm", "Usuń", "hide-ex", { id: e.id }));
-        box.appendChild(row);
+        var item = el("div", "edit-item");
+        item.appendChild(row);
+        var tg = btn("side-tg" + (e.side ? " on" : ""), (e.side ? "✓ " : "") + "Lewa i prawa osobno", "toggle-side", { id: e.id });
+        tg.setAttribute("aria-pressed", e.side ? "true" : "false");
+        item.appendChild(tg);
+        box.appendChild(item);
       });
       add.appendChild(box);
       add.appendChild(el("p", "muted-note", "Usunięcie z listy nie kasuje zapisanych treningów."));
@@ -733,7 +778,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     inp.inputMode = mode;
     inp.id = "f-" + f + "-" + i + "-" + j;
     inp.value = fmt(val);
-    inp.placeholder = ph != null ? fmt(ph) : (f === "w" ? "–" : "0");
+    inp.placeholder = ph != null ? fmt(ph) : (f === "w" || f === "pw" ? "–" : "0");
     inp.dataset.f = f; inp.dataset.i = i; inp.dataset.j = j;
     inp.setAttribute("aria-label", label);
     inp.autocomplete = "off";
@@ -766,7 +811,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       case "done": toggle(k); break;
       case "add-ex":
         if (!exById(ds.id)) return;
-        entries.push({ e: ds.id, s: [{ r: null, w: null }] });
+        entries.push({ e: ds.id, s: [{ r: null, w: null, pr: null, pw: null }] });
         if (!state.done[k]) state.done[k] = true;
         ui.addingCustom = false;
         changed();
@@ -774,13 +819,13 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       case "add-set":
         if (!entries[i]) return;
         var s = entries[i].s, lastSet = s[s.length - 1];
-        s.push(lastSet ? { r: lastSet.r, w: lastSet.w } : { r: null, w: null });
+        s.push(lastSet ? { r: lastSet.r, w: lastSet.w, pr: lastSet.pr, pw: lastSet.pw } : { r: null, w: null, pr: null, pw: null });
         changed();
         break;
       case "del-set":
         if (!entries[i]) return;
         entries[i].s.splice(+ds.j, 1);
-        if (!entries[i].s.length) entries[i].s.push({ r: null, w: null });
+        if (!entries[i].s.length) entries[i].s.push({ r: null, w: null, pr: null, pw: null });
         changed();
         break;
       case "del-ex":
@@ -791,6 +836,10 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         break;
       case "custom": ui.addingCustom = !ui.addingCustom; break;
       case "edit-list": ui.editList = !ui.editList; ui.addingCustom = false; break;
+      case "toggle-side":
+        var te = exById(ds.id);
+        if (te) { te.side = !te.side; if (te.side) mirror(state, te.id); changed(); }
+        break;
       case "hide-ex":
         var e = exById(ds.id);
         if (e) { e.hidden = true; changed(); }
@@ -845,12 +894,12 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     } else if (f === "rename") {
       var ex = exById(t.dataset.id), nm = t.value.trim().slice(0, 40);
       if (ex && nm) ex.name = nm;
-    } else if (f === "r" || f === "w") {
+    } else if (f === "r" || f === "w" || f === "pr" || f === "pw") {
       var en = state.log[k] && state.log[k][+t.dataset.i];
       var s = en && en.s[+t.dataset.j];
       if (!s) return;
       var n = parseNum(t.value);
-      if (f === "r" && n != null) n = Math.round(n);
+      if ((f === "r" || f === "pr") && n != null) n = Math.round(n);
       s[f] = n;
       updatePR();
     }
