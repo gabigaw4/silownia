@@ -369,7 +369,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   var DOW_FULL = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"];
   var DEFAULT_EX = [
     "Wyciskanie na ławce", "Podciąganie", "Dipy", "Rozpiętki na maszynie", "Odwrotne rozpiętki",
-    "Wyciąg: przyciąganie do siebie", "Wznosy bokiem na wyciągu", "Biceps na wyciągu (tyłem)", "Prostowanie ramion na wyciągu"
+    "Wyciąg: przyciąganie do siebie", "Wznosy bokiem na wyciągu", "Biceps na wyciągu (tyłem)", "Prostowanie ramion na wyciągu",
+    "Lat pulldown (plecy)"
   ];
   var MONTHS_SHORT = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
   var POST = "M7 6V42M3 42H11";
@@ -382,7 +383,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     e6: { e: "M8 6V42M4 42H12", c: "M8 17L25 19", h: [35, 11], f: "M35 16V31M35 31L31 42M35 31L39 42M35 19L30 24L25 19", a: "M15 28H23M20.5 25.5L23 28L20.5 30.5" },
     e7: { e: POST, c: "M7 40L39 17", h: [24, 10], f: "M24 15V31M24 31L20 42M24 31L28 42M24 19L39 17M24 19L19 28", a: "M43 28V20M40.5 22.5L43 20L45.5 22.5" },
     e8: { e: POST, c: "M7 40L23 32", h: [32, 10], f: "M31 15V31M31 31L27 42M31 31L36 42M31 19L26 26L23 32", a: "M36 33Q42 29 40 19M37.5 21.5L40 19L42.5 21.5" },
-    e9: { e: "M7 42V6H24M3 42H11M24.5 20H29.5", c: "M24 6L27 20", h: [32, 10], f: "M33 15V31M33 31L29 42M33 31L37 42M33 19L32 27L27 20", a: "M17 22V33M14.5 30.5L17 33L19.5 30.5" }
+    e9: { e: "M7 42V6H24M3 42H11M24.5 20H29.5", c: "M24 6L27 20", h: [32, 10], f: "M33 15V31M33 31L29 42M33 31L37 42M33 19L32 27L27 20", a: "M17 22V33M14.5 30.5L17 33L19.5 30.5" },
+    e10: { e: "M14 5H34M9 11H39", c: "M24 5V11", h: [24, 17], f: "M13 11L18 23H30L35 11M24 23V33M20 42V33H28V42", a: "M43 18V30M40.5 27.5L43 30L45.5 27.5" }
   };
   var ICON_OTHER = { f: "M15 24H33M11 19V29M15 16V32M33 16V32M37 19V29" };
   var QUICK_NOTES = ["z pomocą", "lekko"];
@@ -390,7 +392,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   var KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   var ID_RE = /^[a-z0-9]{1,24}$/;
 
-  var state = { done: {}, notes: {}, log: {}, ex: [], v: 3 };
+  var state = { done: {}, notes: {}, log: {}, ex: [], v: 4 };
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var view = new Date(today.getFullYear(), today.getMonth(), 1);
   if (view < START) view = new Date(START);
@@ -513,7 +515,13 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         if (day.length) out.log[k] = day;
       }
     }
-    out.v = 3;
+    out.v = 4;
+    if (!(data && data.v >= 4) && !out.ex.some(function (e) { return e.id === "e10"; })) {
+      // nowe wbudowane ćwiczenie: wstawiamy je zaraz za pozostałymi wbudowanymi
+      var at = 0;
+      out.ex.forEach(function (e, n) { if (/^e\d+$/.test(e.id)) at = n + 1; });
+      out.ex.splice(at, 0, { id: "e10", name: DEFAULT_EX[9], hidden: false, side: false, nokg: false, step: 2.5, sm: false, scale: [] });
+    }
     if (!(data && data.v >= 3)) out.ex.forEach(function (e) { if (e.id === "e3") e.nokg = true; });
     if (!(data && data.v >= 2)) {
       out.ex.forEach(function (e) { if (e.id === "e7" || e.id === "e8") { e.side = true; mirror(out, e.id); } });
