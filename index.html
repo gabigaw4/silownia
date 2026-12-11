@@ -28,6 +28,8 @@
   --green-soft: #E3F4E7;
   --red: #D70015;
   --ic-fig: #1E5A2B;
+  --sheet: #FFFFFF;
+  --dim: rgba(0, 0, 0, 0.35);
   --ic-eq: #5DAA6B;
   --ic-arrow: #D85A30;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
@@ -46,6 +48,8 @@
     --green-soft: #0F3A1C;
     --red: #FF6961;
     --ic-fig: #D6F5DD;
+    --sheet: #2C2C2E;
+    --dim: rgba(0, 0, 0, 0.6);
     --ic-eq: #4E9A5E;
     --ic-arrow: #FF8A5C;
     color-scheme: dark;
@@ -63,6 +67,8 @@
   --green-soft: #0F3A1C;
   --red: #FF6961;
   --ic-fig: #D6F5DD;
+  --sheet: #2C2C2E;
+  --dim: rgba(0, 0, 0, 0.6);
   --ic-eq: #4E9A5E;
   --ic-arrow: #FF8A5C;
   color-scheme: dark;
@@ -222,11 +228,28 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 .pick.ghost { color: var(--muted); }
 .ex-name { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
 .ex-last { margin-top: 2px; font-size: 15px; color: var(--muted); }
-.ex-del {
-  flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: 16px; background: var(--fill);
-  color: var(--muted); font-size: 15px; cursor: pointer;
+.ex-menu {
+  flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--fill);
+  color: var(--muted); display: grid; place-items: center; cursor: pointer;
 }
-.ex-del.sure { background: var(--red); color: #fff; }
+.ex-menu svg { width: 20px; height: 20px; fill: currentColor; }
+.sheet-bg {
+  position: fixed; inset: 0; z-index: 50; background: var(--dim);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 0 10px calc(10px + env(safe-area-inset-bottom));
+}
+.sheet { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 8px; animation: sheet-up 0.2s ease; }
+.sheet-grp { background: var(--sheet); border-radius: 14px; overflow: hidden; }
+.sheet-head { padding: 14px 16px 12px; text-align: center; }
+.sheet-head b { display: block; font-size: 15px; font-weight: 600; color: var(--muted); }
+.sheet-head span { display: block; margin-top: 3px; font-size: 15px; color: var(--muted); }
+.sheet-btn {
+  display: block; width: 100%; height: 56px; padding: 0 16px; border: 0; border-top: 1px solid var(--hair);
+  background: none; font-size: 19px; color: var(--green); cursor: pointer;
+}
+.sheet-btn.danger { color: var(--red); }
+.sheet-btn.cancel { border-top: 0; font-weight: 600; }
+@keyframes sheet-up { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .sets { margin-top: 10px; }
 .set { display: grid; grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1.8fr) 28px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--hair); }
 .set.side { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.8fr) 28px; row-gap: 6px; }
@@ -279,7 +302,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 
 .status { text-align: center; font-size: 14px; color: var(--muted); min-height: 20px; padding: 0 8px; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
@@ -363,7 +386,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   var LAST = new Date(today.getFullYear() + 1, today.getMonth(), 1);
 
   var openKey = null;                          // dzień otwarty w widoku dnia
-  var ui = { sureDel: -1, editList: false, addingCustom: false };
+  var ui = { editList: false, addingCustom: false };
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
@@ -644,7 +667,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   /* ---------- widok dnia ---------- */
   function openDay(k) {
     openKey = k;
-    ui = { sureDel: -1, editList: false, addingCustom: false };
+    ui = { editList: false, addingCustom: false };
     $("home").hidden = true;
     $("dayview").hidden = false;
     renderDay();
@@ -714,7 +737,18 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       ht.appendChild(el("span", "ex-more", "Zobacz postęp ›"));
       ob.appendChild(ht);
       h.appendChild(ob);
-      h.appendChild(btn("ex-del" + (ui.sureDel === i ? " sure" : ""), ui.sureDel === i ? "Na pewno?" : "Usuń", "del-ex", { i: i }));
+      var mb = btn("ex-menu", null, "ex-menu", { i: i });
+      mb.setAttribute("aria-label", "Więcej: " + exName(en.e));
+      var dots = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      dots.setAttribute("viewBox", "0 0 24 24");
+      dots.setAttribute("aria-hidden", "true");
+      [5, 12, 19].forEach(function (cx) {
+        var c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", cx); c.setAttribute("cy", 12); c.setAttribute("r", 2);
+        dots.appendChild(c);
+      });
+      mb.appendChild(dots);
+      h.appendChild(mb);
       card.appendChild(h);
 
       var sets = el("div", "sets");
@@ -1073,11 +1107,45 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     window.scrollTo(0, 0);
   }
 
+  function closeSheet() { var sh = $("sheet"); if (sh) sh.remove(); }
+  function sheet(title, msg, actions) {
+    closeSheet();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    var bg = el("div", "sheet-bg");
+    bg.id = "sheet";
+    var sh = el("div", "sheet");
+    sh.setAttribute("role", "dialog");
+    sh.setAttribute("aria-modal", "true");
+    sh.setAttribute("aria-label", title);
+    var g = el("div", "sheet-grp");
+    var hd = el("div", "sheet-head");
+    hd.appendChild(el("b", null, title));
+    if (msg) hd.appendChild(el("span", null, msg));
+    g.appendChild(hd);
+    actions.forEach(function (a) {
+      var b = el("button", "sheet-btn" + (a.danger ? " danger" : ""), a.label);
+      b.type = "button";
+      b.addEventListener("click", function () { closeSheet(); a.run(); });
+      g.appendChild(b);
+    });
+    sh.appendChild(g);
+    var cg = el("div", "sheet-grp");
+    var cb = el("button", "sheet-btn cancel", "Anuluj");
+    cb.type = "button";
+    cb.addEventListener("click", closeSheet);
+    cg.appendChild(cb);
+    sh.appendChild(cg);
+    bg.appendChild(sh);
+    bg.addEventListener("click", function (e) { if (e.target === bg) closeSheet(); });
+    document.body.appendChild(bg);
+    cb.focus();
+  }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
+
   function dayAction(act, ds) {
     var k = openKey, entries = state.log[k] || (state.log[k] = []);
     var i = ds.i != null ? +ds.i : -1;
     if (act === "step") { stepKg(ds); return; }
-    if (act !== "del-ex") ui.sureDel = -1;
     switch (act) {
       case "back": closeDay(); return;
       case "done": toggle(k); break;
@@ -1097,14 +1165,41 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         break;
       case "del-set":
         if (!entries[i]) return;
+        var dset = entries[i].s[+ds.j];
+        if (dset && filled([dset]).length) {
+          sheet("Usunąć serię " + (+ds.j + 1) + "?", summaryFor(entries[i].e, [dset]), [
+            { label: "Usuń serię", danger: true, run: function () { dayAction("del-set-ok", ds); } }
+          ]);
+          return;
+        }
+        // pusta seria: usuwamy od razu
+      case "del-set-ok":
+        if (!entries[i]) return;
         entries[i].s.splice(+ds.j, 1);
         if (!entries[i].s.length) entries[i].s.push({ r: null, w: null, pr: null, pw: null });
         changed();
         break;
+      case "ex-menu":
+        if (!entries[i]) return;
+        var mid = entries[i].e;
+        sheet(exName(mid), null, [
+          { label: "Zobacz postęp", run: function () { openEx(mid); } },
+          { label: "Usuń ćwiczenie", danger: true, run: function () { dayAction("del-ex", ds); } }
+        ]);
+        return;
       case "del-ex":
-        if (ui.sureDel !== i) { ui.sureDel = i; break; }
+        if (!entries[i]) return;
+        var nset = filled(entries[i].s).length;
+        if (nset) {
+          sheet("Usunąć „" + exName(entries[i].e) + "”?",
+            (nset === 1 ? "1 seria" : nset + (nset < 5 ? " serie" : " serii")) + " z tego dnia zniknie.", [
+            { label: "Usuń ćwiczenie", danger: true, run: function () { dayAction("del-ex-ok", ds); } }
+          ]);
+          return;
+        }
+      case "del-ex-ok":
+        if (!entries[i]) return;
         entries.splice(i, 1);
-        ui.sureDel = -1;
         changed();
         break;
       case "custom": ui.addingCustom = !ui.addingCustom; break;
@@ -1131,6 +1226,13 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         break;
       case "open-ex": openEx(ds.id); return;
       case "hide-ex":
+        var he = exById(ds.id);
+        if (!he) return;
+        sheet("Usunąć „" + he.name + "” z listy?", "Zapisane treningi z tym ćwiczeniem zostaną.", [
+          { label: "Usuń z listy", danger: true, run: function () { dayAction("hide-ex-ok", ds); } }
+        ]);
+        return;
+      case "hide-ex-ok":
         var e = exById(ds.id);
         if (e) { e.hidden = true; changed(); }
         break;
