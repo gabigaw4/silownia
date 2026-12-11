@@ -573,14 +573,15 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     }
     return null;
   }
-  function bestBefore(exId, k) {
-    var best = null;
+  function bestBefore(exId, k, reps) {
+    // najlepszy wcześniejszy wynik: kg albo (reps = true) powtórzenia w jednej serii
+    var best = null, fa = reps ? "r" : "w", fb = reps ? "pr" : "pw";
     dayKeysBefore(k).forEach(function (dk) {
       state.log[dk].forEach(function (en) {
         if (en.e !== exId) return;
         en.s.forEach(function (s) {
-          if (s.w != null && (best == null || s.w > best)) best = s.w;
-          if (s.pw != null && (best == null || s.pw > best)) best = s.pw;
+          if (s[fa] != null && (best == null || s[fa] > best)) best = s[fa];
+          if (s[fb] != null && (best == null || s[fb] > best)) best = s[fb];
         });
       });
     });
@@ -722,18 +723,20 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   }
 
   function prInfo(k) {
-    // dla każdego ćwiczenia: który wpis i seria to nowy rekord ciężaru
+    // dla każdego ćwiczenia: która seria jest nowym rekordem (kg, a bez ciężaru: powtórzeń)
     var res = {};
     (state.log[k] || []).forEach(function (en, i) {
-      if ((exById(en.e) || {}).nokg) return;
-      var prev = bestBefore(en.e, k);
+      var ex = exById(en.e) || {};
+      var kgToday = en.s.some(function (s) { return s.w != null || s.pw != null; });
+      var reps = !!ex.nokg || (!kgToday && bestBefore(en.e, k, false) == null);
+      var prev = bestBefore(en.e, k, reps);
       if (prev == null) return;
-      var bi = -1, bw = prev;
+      var bi = -1, bv = prev, fa = reps ? "r" : "w", fb = reps ? "pr" : "pw";
       en.s.forEach(function (s, j) {
-        var m = Math.max(s.w == null ? -1 : s.w, s.pw == null ? -1 : s.pw);
-        if (m > bw) { bw = m; bi = j; }
+        var m = Math.max(s[fa] == null ? -1 : s[fa], s[fb] == null ? -1 : s[fb]);
+        if (m > bv) { bv = m; bi = j; }
       });
-      if (bi >= 0) res[i] = bi;
+      if (bi >= 0) res[i] = { j: bi, t: reps ? "Rekord powtórzeń" : "Rekord" };
     });
     return res;
   }
@@ -841,7 +844,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
           nv.appendChild(el("span", null, s.n));
           r.appendChild(nv);
         }
-        if (prs[i] === j) r.appendChild(el("span", "pr", "Rekord"));
+        if (prs[i] && prs[i].j === j) r.appendChild(el("span", "pr", prs[i].t));
         sets.appendChild(r);
       });
       card.appendChild(sets);
@@ -989,9 +992,10 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       var i = +card.dataset.i;
       var rows = card.querySelectorAll(".set");
       Array.prototype.forEach.call(rows, function (row, j) {
-        var b = row.querySelector(".pr");
-        if (prs[i] === j && !b) row.appendChild(el("span", "pr", "Rekord"));
-        if (prs[i] !== j && b) b.remove();
+        var b = row.querySelector(".pr"), on = prs[i] && prs[i].j === j;
+        if (on && !b) row.appendChild(el("span", "pr", prs[i].t));
+        if (on && b && b.textContent !== prs[i].t) b.textContent = prs[i].t;
+        if (!on && b) b.remove();
       });
     });
   }
