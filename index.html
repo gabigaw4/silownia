@@ -270,10 +270,20 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 .num input::placeholder { color: var(--muted); font-weight: 400; opacity: 0.7; }
 .num span { flex: none; font-size: 15px; color: var(--muted); }
 .num:focus-within { box-shadow: inset 0 0 0 2px var(--green); }
-.set-x {
+.set-m {
   width: 28px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted);
-  font-size: 22px; line-height: 1; cursor: pointer;
+  display: grid; place-items: center; cursor: pointer;
 }
+.set-m svg { width: 20px; height: 20px; fill: currentColor; }
+.set-note {
+  grid-column: 2 / -1; display: flex; align-items: flex-start; gap: 6px; min-width: 0; margin-top: -2px; padding: 2px 0;
+  border: 0; background: none; text-align: left; font-size: 15px; color: var(--ink); cursor: pointer;
+}
+.set-note svg { flex: none; width: 17px; height: 17px; margin-top: 2px; fill: none; stroke: var(--green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.set-note span { overflow-wrap: anywhere; }
+.note-ed { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; }
+.note-ed .tgs { flex-basis: 100%; margin-top: 0; }
+.hnote { margin-top: -6px; padding-bottom: 10px; text-align: right; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
 .pr { grid-column: 2 / 4; justify-self: end; margin-top: -2px; font-size: 14px; font-weight: 600; color: var(--green); background: var(--green-soft); padding: 2px 10px; border-radius: 10px; }
 .add-set {
   margin-top: 8px; width: 100%; height: 44px; border: 0; border-radius: 12px; background: var(--green-soft);
@@ -375,6 +385,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     e9: { e: "M7 42V6H24M3 42H11M24.5 20H29.5", c: "M24 6L27 20", h: [32, 10], f: "M33 15V31M33 31L29 42M33 31L37 42M33 19L32 27L27 20", a: "M17 22V33M14.5 30.5L17 33L19.5 30.5" }
   };
   var ICON_OTHER = { f: "M15 24H33M11 19V29M15 16V32M33 16V32M37 19V29" };
+  var QUICK_NOTES = ["z pomocą", "lekko"];
   var LS_KEY = "gym-log-v1";
   var KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   var ID_RE = /^[a-z0-9]{1,24}$/;
@@ -437,6 +448,17 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     box.appendChild(s);
     return box;
   }
+  function dotsSvg() {
+    var NS = "http://www.w3.org/2000/svg", d = document.createElementNS(NS, "svg");
+    d.setAttribute("viewBox", "0 0 24 24");
+    d.setAttribute("aria-hidden", "true");
+    [5, 12, 19].forEach(function (cx) {
+      var c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", cx); c.setAttribute("cy", 12); c.setAttribute("r", 2);
+      d.appendChild(c);
+    });
+    return d;
+  }
   function checkSvg() { return svgPath("M5 12.5l4.5 4.5L19 7.5"); }
   function setStatus(t) { $("status").textContent = t; }
   function newId() { return "x" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
@@ -481,7 +503,10 @@ h1 .yr { color: var(--muted); font-weight: 400; }
           if (!en || typeof en.e !== "string" || !ID_RE.test(en.e)) return;
           var sets = [];
           (Array.isArray(en.s) ? en.s : []).slice(0, 30).forEach(function (s) {
-            sets.push({ r: parseNum(s && s.r), w: parseNum(s && s.w), pr: parseNum(s && s.pr), pw: parseNum(s && s.pw) });
+            var so = { r: parseNum(s && s.r), w: parseNum(s && s.w), pr: parseNum(s && s.pr), pw: parseNum(s && s.pw) };
+            var sn = s && typeof s.n === "string" ? s.n.trim().slice(0, 40) : "";
+            if (sn) so.n = sn;
+            sets.push(so);
           });
           day.push({ e: en.e, s: sets });
         });
@@ -674,6 +699,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     window.scrollTo(0, 0);
   }
   function closeDay() {
+    closeNote();
     if (openKey && state.log[openKey] && !state.log[openKey].length) delete state.log[openKey];
     openKey = null;
     $("dayview").hidden = true;
@@ -764,8 +790,9 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         } else r.appendChild(el("span", "n", String(j + 1)));
         r.appendChild(numField("r", i, j, s.r, ph ? ph.r : null, "powt.", "numeric", "Powtórzenia, " + nr));
         if (!nokg) r.appendChild(kgField("w", i, j, s.w, ph ? ph.w : null, "Ciężar w kg, " + nr));
-        var x = btn("set-x", "×", "del-set", { i: i, j: j });
-        x.setAttribute("aria-label", "Usuń serię " + (j + 1));
+        var x = btn("set-m", null, "set-menu", { i: i, j: j });
+        x.setAttribute("aria-label", "Więcej: seria " + (j + 1));
+        x.appendChild(dotsSvg());
         r.appendChild(x);
         if (side) {
           var pl = el("span", "nl");
@@ -775,6 +802,30 @@ h1 .yr { color: var(--muted); font-weight: 400; }
           r.appendChild(numField("pr", i, j, s.pr, ph ? ph.pr : null, "powt.", "numeric", "Powtórzenia, seria " + (j + 1) + ", prawa"));
           if (!nokg) r.appendChild(kgField("pw", i, j, s.pw, ph ? ph.pw : null, "Ciężar w kg, seria " + (j + 1) + ", prawa"));
           r.appendChild(el("span"));
+        }
+        if (ui.noteAt === i + "-" + j) {
+          var nf = el("form", "note-ed");
+          nf.dataset.i = i; nf.dataset.j = j;
+          var ni = el("input", "field");
+          ni.type = "text"; ni.id = "sn-" + i + "-" + j; ni.maxLength = 40;
+          ni.placeholder = "Notatka do serii " + (j + 1);
+          ni.setAttribute("aria-label", "Notatka do serii " + (j + 1));
+          ni.autocomplete = "off";
+          ni.value = s.n || "";
+          ni.dataset.f = "sn"; ni.dataset.i = i; ni.dataset.j = j;
+          nf.appendChild(ni);
+          var nb = el("button", "btn", "Gotowe"); nb.type = "submit";
+          nf.appendChild(nb);
+          var nq = el("div", "tgs");
+          QUICK_NOTES.forEach(function (q) { nq.appendChild(btn("side-tg", q, "note-quick", { i: i, j: j, v: q })); });
+          nf.appendChild(nq);
+          r.appendChild(nf);
+        } else if (s.n) {
+          var nv = btn("set-note", null, "note-edit", { i: i, j: j });
+          nv.setAttribute("aria-label", "Notatka do serii " + (j + 1) + ": " + s.n + ". Stuknij, żeby zmienić");
+          nv.appendChild(svgPath("M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"));
+          nv.appendChild(el("span", null, s.n));
+          r.appendChild(nv);
         }
         if (prs[i] === j) r.appendChild(el("span", "pr", "Rekord"));
         sets.appendChild(r);
@@ -891,6 +942,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     v.appendChild(nc);
 
     if (ui.addingCustom && !ui.editList) { var nf = $("new-ex-name"); if (nf) nf.focus(); }
+    if (ui.focusNote) { var fn = $("sn-" + ui.noteAt); ui.focusNote = false; if (fn) fn.focus(); }
     if (ui.focusSc) { var fs = $("sc-in-" + ui.focusSc); ui.focusSc = null; if (fs) fs.focus(); }
   }
 
@@ -975,12 +1027,13 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     Object.keys(state.log).sort().forEach(function (dk) {
       state.log[dk].forEach(function (en) {
         if (en.e !== exId) return;
-        var f = filled(en.s), top = null;
+        var f = filled(en.s), top = null, nts = [];
         if (!f.length) return;
+        en.s.forEach(function (s, j) { if (s.n) nts.push("seria " + (j + 1) + ": " + s.n); });
         f.forEach(function (s) {
           (useReps ? [s.r, s.pr] : [s.w, s.pw]).forEach(function (x) { if (x != null && (top == null || x > top)) top = x; });
         });
-        out.push({ k: dk, sets: f, top: top });
+        out.push({ k: dk, sets: f, top: top, notes: nts });
       });
     });
     return out;
@@ -1088,6 +1141,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       row.appendChild(el("span", null, d.getDate() + " " + MONTHS_GEN[d.getMonth()]));
       row.appendChild(el("span", null, summaryFor(exKey, se.sets)));
       hc.appendChild(row);
+      if (se.notes.length) hc.appendChild(el("div", "hnote", se.notes.join(" · ")));
     });
     v.appendChild(hc);
   }
@@ -1141,6 +1195,17 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
 
+  function closeNote() {
+    // zamyka pole notatki i sprząta pustą notatkę
+    if (ui.noteAt == null) return;
+    var p = ui.noteAt.split("-"), en = state.log[openKey] && state.log[openKey][+p[0]], st = en && en.s[+p[1]];
+    ui.noteAt = null;
+    if (!st) return;
+    var t = (st.n || "").trim();
+    if (t) st.n = t; else delete st.n;
+    changed();
+  }
+
   function dayAction(act, ds) {
     var k = openKey, entries = state.log[k] || (state.log[k] = []);
     var i = ds.i != null ? +ds.i : -1;
@@ -1162,18 +1227,29 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         s.push(lastSet ? { r: lastSet.r, w: lastSet.w, pr: lastSet.pr, pw: lastSet.pw } : { r: null, w: null, pr: null, pw: null });
         changed();
         break;
-      case "del-set":
-        if (!entries[i]) return;
-        var dset = entries[i].s[+ds.j];
-        if (dset && filled([dset]).length) {
-          sheet("Usunąć serię " + (+ds.j + 1) + "?", summaryFor(entries[i].e, [dset]), [
-            { label: "Usuń serię", danger: true, run: function () { dayAction("del-set-ok", ds); } }
-          ]);
-          return;
-        }
-        // pusta seria: usuwamy od razu
+      case "set-menu":
+        var mset = entries[i] && entries[i].s[+ds.j];
+        if (!mset) return;
+        sheet("Seria " + (+ds.j + 1), summaryFor(entries[i].e, [mset]) || null, [
+          { label: mset.n ? "Zmień notatkę" : "Dodaj notatkę", run: function () { dayAction("note-edit", ds); } },
+          { label: "Usuń serię", danger: true, run: function () { dayAction("del-set-ok", ds); } }
+        ]);
+        return;
+      case "note-edit":
+        if (!entries[i] || !entries[i].s[+ds.j]) return;
+        closeNote();
+        ui.noteAt = i + "-" + (+ds.j);
+        ui.focusNote = true;
+        break;
+      case "note-quick":
+        if (!entries[i] || !entries[i].s[+ds.j]) return;
+        entries[i].s[+ds.j].n = ds.v;
+        ui.noteAt = null;
+        changed();
+        break;
       case "del-set-ok":
         if (!entries[i]) return;
+        closeNote();
         entries[i].s.splice(+ds.j, 1);
         if (!entries[i].s.length) entries[i].s.push({ r: null, w: null, pr: null, pw: null });
         changed();
@@ -1182,7 +1258,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         if (!entries[i]) return;
         var mid = entries[i].e;
         sheet(exName(mid), null, [
-          { label: "Zobacz postęp", run: function () { openEx(mid); } },
+          { label: "Zobacz postęp", run: function () { closeNote(); openEx(mid); } },
           { label: "Usuń ćwiczenie", danger: true, run: function () { dayAction("del-ex", ds); } }
         ]);
         return;
@@ -1198,6 +1274,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         }
       case "del-ex-ok":
         if (!entries[i]) return;
+        closeNote();
         entries.splice(i, 1);
         changed();
         break;
@@ -1223,7 +1300,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         var tr = exById(ds.id);
         if (tr) { tr.scale = tr.scale.filter(function (x) { return x !== +ds.v; }); changed(); }
         break;
-      case "open-ex": openEx(ds.id); return;
+      case "open-ex": closeNote(); openEx(ds.id); return;
       case "hide-ex":
         var he = exById(ds.id);
         if (!he) return;
@@ -1271,6 +1348,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   dv.addEventListener("submit", function (e) {
     e.preventDefault();
     if (e.target.classList.contains("new-sc")) { addScale(e.target.dataset.id); return; }
+    if (e.target.classList.contains("note-ed")) { closeNote(); renderDay(); return; }
     var f = $("new-ex-name");
     var name = f ? f.value.trim().slice(0, 40) : "";
     if (!name) { if (f) f.focus(); return; }
@@ -1287,6 +1365,10 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     if (f === "note") {
       var v = t.value.slice(0, 120);
       if (v) state.notes[k] = v; else delete state.notes[k];
+    } else if (f === "sn") {
+      var ne = state.log[k] && state.log[k][+t.dataset.i], ns = ne && ne.s[+t.dataset.j];
+      if (!ns) return;
+      ns.n = t.value.slice(0, 40);
     } else if (f === "rename") {
       var ex = exById(t.dataset.id), nm = t.value.trim().slice(0, 40);
       if (ex && nm) ex.name = nm;
