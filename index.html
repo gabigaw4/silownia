@@ -280,9 +280,11 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   border: 0; background: none; text-align: left; font-size: 15px; color: var(--ink); cursor: pointer;
 }
 .set-note svg { flex: none; width: 17px; height: 17px; margin-top: 2px; fill: none; stroke: var(--green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.set-note span { overflow-wrap: anywhere; }
+.set-note span { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .note-ed { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; }
 .note-ed .tgs { flex-basis: 100%; margin-top: 0; }
+.note-ed textarea.field { height: auto; min-height: 44px; padding: 10px 12px; line-height: 1.35; resize: none; overflow: hidden; font-family: inherit; }
+.note-ed .btn { align-self: flex-start; }
 .hnote { margin-top: -6px; padding-bottom: 10px; text-align: right; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
 .pr { grid-column: 2 / 4; justify-self: end; margin-top: -2px; font-size: 14px; font-weight: 600; color: var(--green); background: var(--green-soft); padding: 2px 10px; border-radius: 10px; }
 .add-set {
@@ -389,6 +391,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   };
   var ICON_OTHER = { f: "M15 24H33M11 19V29M15 16V32M33 16V32M37 19V29" };
   var QUICK_NOTES = ["z pomocą", "lekko"];
+  var NOTE_MAX = 300;
   var LS_KEY = "gym-log-v1";
   var KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   var ID_RE = /^[a-z0-9]{1,24}$/;
@@ -507,7 +510,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
           var sets = [];
           (Array.isArray(en.s) ? en.s : []).slice(0, 30).forEach(function (s) {
             var so = { r: parseNum(s && s.r), w: parseNum(s && s.w), pr: parseNum(s && s.pr), pw: parseNum(s && s.pw) };
-            var sn = s && typeof s.n === "string" ? s.n.trim().slice(0, 40) : "";
+            var sn = s && typeof s.n === "string" ? s.n.replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) : "";
             if (sn) so.n = sn;
             sets.push(so);
           });
@@ -816,8 +819,9 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         if (ui.noteAt === i + "-" + j) {
           var nf = el("form", "note-ed");
           nf.dataset.i = i; nf.dataset.j = j;
-          var ni = el("input", "field");
-          ni.type = "text"; ni.id = "sn-" + i + "-" + j; ni.maxLength = 40;
+          var ni = el("textarea", "field");
+          ni.rows = 1; ni.id = "sn-" + i + "-" + j; ni.maxLength = NOTE_MAX;
+          ni.enterKeyHint = "done";
           ni.placeholder = "Notatka do serii " + (j + 1);
           ni.setAttribute("aria-label", "Notatka do serii " + (j + 1));
           ni.autocomplete = "off";
@@ -952,7 +956,12 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     v.appendChild(nc);
 
     if (ui.addingCustom && !ui.editList) { var nf = $("new-ex-name"); if (nf) nf.focus(); }
-    if (ui.focusNote) { var fn = $("sn-" + ui.noteAt); ui.focusNote = false; if (fn) fn.focus(); }
+    var fe = ui.noteAt != null && $("sn-" + ui.noteAt);
+    if (fe) fitNote(fe);
+    if (ui.focusNote) {
+      ui.focusNote = false;
+      if (fe) { fe.focus(); fe.setSelectionRange(fe.value.length, fe.value.length); }
+    }
     if (ui.focusSc) { var fs = $("sc-in-" + ui.focusSc); ui.focusSc = null; if (fs) fs.focus(); }
   }
 
@@ -1205,13 +1214,19 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
 
+  function fitNote(t) {
+    // pole rośnie razem z tekstem, bez przewijania w środku
+    t.style.height = "auto";
+    t.style.height = t.scrollHeight + "px";
+  }
+
   function closeNote() {
     // zamyka pole notatki i sprząta pustą notatkę
     if (ui.noteAt == null) return;
     var p = ui.noteAt.split("-"), en = state.log[openKey] && state.log[openKey][+p[0]], st = en && en.s[+p[1]];
     ui.noteAt = null;
     if (!st) return;
-    var t = (st.n || "").trim();
+    var t = (st.n || "").replace(/\s+/g, " ").trim();
     if (t) st.n = t; else delete st.n;
     changed();
   }
@@ -1368,6 +1383,14 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     else { found = { id: newId(), name: name, hidden: false, side: false, nokg: false, step: 2.5, sm: false, scale: [] }; state.ex.push(found); }
     dayAction("add-ex", { id: found.id });
   });
+  dv.addEventListener("keydown", function (e) {
+    // Enter (return) zamyka notatkę zamiast robić nową linię
+    if (e.key === "Enter" && e.target.dataset && e.target.dataset.f === "sn") {
+      e.preventDefault();
+      closeNote();
+      renderDay();
+    }
+  });
   dv.addEventListener("input", function (e) {
     var t = e.target, f = t.dataset && t.dataset.f;
     if (!f) return;
@@ -1378,7 +1401,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     } else if (f === "sn") {
       var ne = state.log[k] && state.log[k][+t.dataset.i], ns = ne && ne.s[+t.dataset.j];
       if (!ns) return;
-      ns.n = t.value.slice(0, 40);
+      ns.n = t.value.replace(/\n/g, " ").slice(0, NOTE_MAX);
+      fitNote(t);
     } else if (f === "rename") {
       var ex = exById(t.dataset.id), nm = t.value.trim().slice(0, 40);
       if (ex && nm) ex.name = nm;
