@@ -26,6 +26,10 @@
   --green: #248A3D;
   --on-green: #FFFFFF;
   --green-soft: #E3F4E7;
+  --hero: #248A3D;
+  --on-hero: #FFFFFF;
+  --hero-sub: #D9F2DF;
+  --on-hero-pill: #1E5A2B;
   --red: #D70015;
   --ic-fig: #1E5A2B;
   --sheet: #FFFFFF;
@@ -176,6 +180,21 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   align-self: flex-start; display: inline-flex; align-items: center; gap: 4px;
   padding: 6px 10px 6px 4px; border: 0; background: none; color: var(--green); font-size: 17px; cursor: pointer;
 }
+.hero { display: block; width: 100%; padding: 16px 18px; border: 0; border-radius: 20px; background: var(--hero); color: var(--on-hero); text-align: left; cursor: pointer; }
+.hero .hs { display: block; font-size: 15px; line-height: 1.4; color: var(--hero-sub); overflow-wrap: anywhere; }
+.hero .ht { display: block; margin: 2px 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.hero .hp { display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; margin-top: 14px; border-radius: 12px; background: var(--on-hero); color: var(--on-hero-pill); font-size: 17px; font-weight: 600; }
+.hero .hp svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.hero.quiet { background: var(--card); color: var(--ink); }
+.hero.quiet .hs { color: var(--muted); }
+.hero.quiet .hp { background: var(--green-soft); color: var(--green); }
+.dur { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 16px; background: var(--card); }
+.dur .dl { flex: 1; min-width: 0; }
+.dur .dl span { display: block; font-size: 15px; color: var(--muted); }
+.dur .dl b { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dur .end { flex: none; height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--green-soft); color: var(--green); font-size: 16px; font-weight: 600; cursor: pointer; }
+.dur-done { align-self: flex-start; margin: -6px 0; padding: 4px; border: 0; background: none; font-size: 16px; color: var(--muted); cursor: pointer; }
+.open .when span { font-weight: 400; color: var(--muted); }
 .day-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 0 4px; }
 .day-head .wd { font-size: 16px; color: var(--muted); }
 .day-head h1 { font-size: 30px; }
@@ -332,6 +351,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       </div>
     </header>
 
+    <div id="hero"></div>
+
     <section class="card" aria-label="Podsumowanie">
       <div class="stats">
         <div class="stat"><b id="s-month"></b><span>ten miesiąc</span></div>
@@ -396,7 +417,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   var KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   var ID_RE = /^[a-z0-9]{1,24}$/;
 
-  var state = { done: {}, notes: {}, log: {}, ex: [], v: 5 };
+  var state = { done: {}, notes: {}, log: {}, ex: [], times: {}, v: 5 };
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var view = new Date(today.getFullYear(), today.getMonth(), 1);
   if (view < START) view = new Date(START);
@@ -481,7 +502,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 
   /* ---------- zapis ---------- */
   function clean(data) {
-    var out = { done: {}, notes: {}, log: {}, ex: [] }, k;
+    var out = { done: {}, notes: {}, log: {}, ex: [], times: {} }, k;
     var d = data && data.done, n = data && data.notes, lg = data && data.log, ex = data && data.ex;
     if (d && typeof d === "object") for (k in d) if (KEY_RE.test(k) && d[k]) out.done[k] = true;
     if (n && typeof n === "object") for (k in n) if (KEY_RE.test(k) && typeof n[k] === "string" && n[k]) out.notes[k] = n[k].slice(0, 120);
@@ -519,6 +540,14 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         if (day.length) out.log[k] = day;
       }
     }
+    var tz = data && data.times;
+    if (tz && typeof tz === "object") {
+      for (k in tz) {
+        if (!KEY_RE.test(k) || !tz[k]) continue;
+        var ts = +tz[k].s, te = +tz[k].e, ta = +tz[k].a;
+        if (ts > 0) out.times[k] = { s: ts, e: te > ts ? te : null, a: ta >= ts ? ta : null };
+      }
+    }
     out.v = 5;
     // ćwiczenia dodane w nowszych wersjach: [wersja, id, pozycja w DEFAULT_EX]
     [[4, "e10", 9], [5, "e11", 10]].forEach(function (nw) {
@@ -545,6 +574,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     catch (e) { state = clean(null); }
   }
   function changed() {
+    var tk = key(today), tt = state.times[tk];
+    if (tt && !tt.e && openKey === tk) tt.a = Date.now();      // ostatnia aktywność w trwającym treningu
     try {
       localStorage.setItem(LS_KEY, JSON.stringify(state));
       setStatus("Zapisane w tym telefonie.");
@@ -617,6 +648,98 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     changed();
   }
 
+  /* ---------- czas treningu ---------- */
+  var WD_IN = ["w poniedziałek", "we wtorek", "w środę", "w czwartek", "w piątek", "w sobotę", "w niedzielę"];
+  function pl(n, one, few, many) {
+    var a = n % 10, b = n % 100;
+    return n + " " + (n === 1 ? one : (a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many));
+  }
+  function fmtDur(ms) {
+    var m = Math.max(1, Math.round(ms / 60000));
+    if (m < 60) return m + " min";
+    return Math.floor(m / 60) + " h" + (m % 60 ? " " + pad(m % 60) + " min" : "");
+  }
+  function todayKey() { return key(today); }
+  function running(k) { var t = state.times[k]; return !!(t && !t.e); }
+  function startSession() {
+    var k = todayKey();
+    if (state.times[k]) return;
+    state.times[k] = { s: Date.now(), e: null, a: Date.now() };
+    changed();
+  }
+  function settleTimes() {
+    // trening, którego nie zakończono: kończymy go na ostatniej aktywności
+    var now = Date.now(), tk = todayKey(), ch = false, k;
+    for (k in state.times) {
+      var t = state.times[k];
+      if (t.e) continue;
+      var last = t.a || t.s;
+      if (k === tk && now - last < 4 * 3600000) continue;
+      if (last - t.s < 60000) delete state.times[k]; else t.e = last;
+      ch = true;
+    }
+    if (ch) changed();
+  }
+  function refreshToday() {
+    var n = new Date(); n.setHours(0, 0, 0, 0);
+    if (n.getTime() === today.getTime()) return;
+    today = n;
+    LAST = new Date(today.getFullYear() + 1, today.getMonth(), 1);
+  }
+  function countsText(k) {
+    var lg = state.log[k] || [], sets = 0;
+    lg.forEach(function (en) { sets += filled(en.s).length; });
+    if (!lg.length) return "";
+    return pl(lg.length, "ćwiczenie", "ćwiczenia", "ćwiczeń") + (sets ? " · " + pl(sets, "seria", "serie", "serii") : "");
+  }
+  function lastSameDow(k) {
+    var w = dow(fromKey(k)), keys = dayKeysBefore(k);
+    for (var i = 0; i < keys.length; i++) {
+      if (dow(fromKey(keys[i])) === w && state.log[keys[i]].length) {
+        return state.log[keys[i]].map(function (en) { return exName(en.e); }).join(", ");
+      }
+    }
+    return "";
+  }
+  function nextPlanned() {
+    var d = new Date(today);
+    for (var i = 0; i < 8; i++) {
+      d.setDate(d.getDate() + 1);
+      if (planned(d)) return DOW_FULL[dow(d)].toLowerCase() + ", " + d.getDate() + " " + MONTHS_GEN[d.getMonth()];
+    }
+    return "";
+  }
+  function renderHero() {
+    var box = $("hero"), k = todayKey(), t = state.times[k], has = (state.log[k] || []).length > 0;
+    var quiet = false, title, sub, pill;
+    if (t && !t.e) {
+      title = "Trening trwa"; pill = "Kontynuuj";
+      sub = [fmtDur(Date.now() - t.s), countsText(k)].filter(Boolean).join(" · ");
+    } else if (t) {
+      quiet = true; title = "Trening zrobiony"; pill = "Zobacz";
+      sub = [fmtDur(t.e - t.s), countsText(k)].filter(Boolean).join(" · ");
+    } else if (has) {
+      title = "Dzisiejszy trening"; pill = "Otwórz"; sub = countsText(k);
+    } else if (planned(today)) {
+      var ls = lastSameDow(k);
+      title = "Dzisiejszy trening"; pill = "Zacznij";
+      sub = ls ? "Ostatnio " + WD_IN[dow(today)] + ": " + ls : "Czas treningu policzy się sam.";
+    } else {
+      quiet = true; title = "Dziś wolne"; pill = "Trenuj mimo to";
+      sub = "Następny trening: " + nextPlanned();
+    }
+    var b = el("button", "hero" + (quiet ? " quiet" : ""));
+    b.type = "button";
+    b.appendChild(el("span", "hs", "Dziś · " + DOW_FULL[dow(today)].toLowerCase() + ", " + today.getDate() + " " + MONTHS_GEN[today.getMonth()]));
+    b.appendChild(el("span", "ht", title));
+    if (sub) b.appendChild(el("span", "hs", sub));
+    var p = el("span", "hp", pill);
+    p.appendChild(svgPath("M5 12h14M13 6l6 6-6 6"));
+    b.appendChild(p);
+    box.textContent = "";
+    box.appendChild(b);
+  }
+
   /* ---------- widok główny ---------- */
   function streak() {
     var d = new Date(today), n = 0, i;
@@ -637,6 +760,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   }
 
   function renderHome() {
+    renderHero();
     var y = view.getFullYear(), m = view.getMonth();
     var days = new Date(y, m + 1, 0).getDate();
     var i, d, k;
@@ -693,7 +817,10 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       o.type = "button";
       o.dataset.k = k;
       var box = el("div");
-      box.appendChild(el("div", "when", DOW_FULL[dow(d)] + ", " + d.getDate() + " " + MONTHS_GEN[m]));
+      var wl = el("div", "when", DOW_FULL[dow(d)] + ", " + d.getDate() + " " + MONTHS_GEN[m]);
+      var dt = state.times[k];
+      if (dt && dt.e) wl.appendChild(el("span", null, " · " + fmtDur(dt.e - dt.s)));
+      box.appendChild(wl);
       var s = daySummary(k);
       box.appendChild(el("div", "what" + (s ? " has" : ""), s || "Dodaj ćwiczenia"));
       o.appendChild(box);
@@ -763,6 +890,21 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     db.appendChild(document.createTextNode(state.done[k] ? "Zrobione" : "Odhacz"));
     head.appendChild(db);
     v.appendChild(head);
+
+    var tm = state.times[k];
+    if (tm && !tm.e && k === todayKey()) {
+      var bar = el("div", "dur");
+      var dl = el("div", "dl");
+      dl.appendChild(el("span", null, "Trening trwa"));
+      var lv = el("b", null, fmtDur(Date.now() - tm.s));
+      lv.id = "dur-live";
+      dl.appendChild(lv);
+      bar.appendChild(dl);
+      bar.appendChild(btn("end", "Zakończ", "end-session"));
+      v.appendChild(bar);
+    } else if (tm && tm.e) {
+      v.appendChild(btn("dur-done", "Czas treningu: " + fmtDur(tm.e - tm.s) + " ›", "dur-menu"));
+    }
 
     var prs = prInfo(k);
     entries.forEach(function (en, i) {
@@ -1242,8 +1384,29 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     switch (act) {
       case "back": closeDay(); return;
       case "done": toggle(k); break;
+      case "end-session":
+        var es = state.times[k];
+        if (!es || es.e) return;
+        sheet("Zakończyć trening?", "Czas: " + fmtDur(Date.now() - es.s), [
+          { label: "Zakończ trening", run: function () {
+              es.e = Date.now();
+              if ((state.log[k] || []).length) state.done[k] = true;
+              changed(); renderDay();
+            } },
+          { label: "Nie licz czasu", danger: true, run: function () { delete state.times[k]; changed(); renderDay(); } }
+        ]);
+        return;
+      case "dur-menu":
+        var dm = state.times[k];
+        if (!dm || !dm.e) return;
+        var acts = [];
+        if (k === todayKey()) acts.push({ label: "Wznów trening", run: function () { dm.e = null; dm.a = Date.now(); changed(); renderDay(); } });
+        acts.push({ label: "Usuń czas", danger: true, run: function () { delete state.times[k]; changed(); renderDay(); } });
+        sheet("Czas treningu: " + fmtDur(dm.e - dm.s), null, acts);
+        return;
       case "add-ex":
         if (!exById(ds.id)) return;
+        if (k === todayKey() && !state.times[k] && !entries.length) state.times[k] = { s: Date.now(), e: null, a: Date.now() };
         var pv = lastSets(ds.id, k), p0 = pv && pv[0], ax = exById(ds.id);
         entries.push({ e: ds.id, s: [{ r: null, w: p0 && !ax.nokg ? p0.w : null, pr: null, pw: p0 && !ax.nokg && ax.side ? p0.pw : null }] });
         if (!state.done[k]) state.done[k] = true;
@@ -1356,6 +1519,11 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     var b = e.target.closest("button.day");
     if (b) openDay(b.dataset.k);
   });
+  $("hero").addEventListener("click", function () {
+    var k = todayKey();
+    if (!state.times[k] && !(state.log[k] || []).length) startSession();
+    openDay(k);
+  });
   $("list").addEventListener("click", function (e) {
     var c = e.target.closest("button.check");
     if (c) { toggle(c.dataset.k); renderHome(); return; }
@@ -1422,7 +1590,26 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     changed();
   });
 
+  function tickDur() {
+    var k = todayKey(), t = state.times[k];
+    if (!t || t.e) return;
+    if (!$("home").hidden) renderHero();
+    var lv = $("dur-live");
+    if (lv) lv.textContent = fmtDur(Date.now() - t.s);
+  }
+  setInterval(function () { if (!document.hidden) tickDur(); }, 15000);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    var was = today.getTime();
+    refreshToday();
+    settleTimes();
+    if (!$("home").hidden) renderHome();
+    else if (today.getTime() !== was && !$("dayview").hidden && !$("sheet") && ui.noteAt == null) renderDay();
+    else tickDur();
+  });
+
   readLocal();
+  settleTimes();
   renderHome();
   setStatus("Zapisane w tym telefonie.");
   if ("serviceWorker" in navigator) {
