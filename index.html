@@ -252,6 +252,23 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   color: var(--muted); display: grid; place-items: center; cursor: pointer;
 }
 .ex-menu svg { width: 20px; height: 20px; fill: currentColor; }
+.view.has-rest { padding-bottom: 76px; }
+.rest {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  padding: 8px calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  background: var(--bg); border-top: 1px solid var(--hair);
+}
+.rest-in { position: relative; display: flex; align-items: center; gap: 8px; max-width: 436px; margin: 0 auto; padding: 8px 8px 8px 14px; border-radius: 16px; background: var(--card); overflow: hidden; }
+.rest-pg { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--fill); }
+.rest-pg i { display: block; height: 100%; width: 0; background: var(--green); }
+.rest-t { flex: 1; min-width: 0; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.rest-t span { display: block; font-size: 15px; color: var(--muted); }
+.rest-t b { display: block; font-size: 24px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rest-b { flex: none; height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--fill); font-size: 16px; cursor: pointer; }
+.rest-go { flex: none; min-width: 84px; height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--green); color: var(--on-green); font-size: 17px; font-weight: 600; cursor: pointer; }
+.rest.run .rest-go { background: var(--fill); color: var(--ink); }
+.rest.done .rest-in { background: var(--green-soft); }
+.rest.done .rest-t span { color: var(--green); font-weight: 600; }
 .sheet-bg {
   position: fixed; inset: 0; z-index: 50; background: var(--dim);
   display: flex; align-items: flex-end; justify-content: center;
@@ -380,6 +397,18 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   <div class="view" id="exview" hidden></div>
 </main>
 
+<div class="rest" id="rest" hidden>
+  <div class="rest-in">
+    <div class="rest-pg" id="rest-pg" hidden><i id="rest-bar"></i></div>
+    <button class="rest-t" id="rest-time" type="button">
+      <span id="rest-lab">Przerwa</span>
+      <b id="rest-clock">1:30</b>
+    </button>
+    <button class="rest-b" id="rest-add" type="button" hidden>+30 s</button>
+    <button class="rest-go" id="rest-go" type="button">Start</button>
+  </div>
+</div>
+
 <script>
 (function () {
   "use strict";
@@ -419,7 +448,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   var KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   var ID_RE = /^[a-z0-9]{1,24}$/;
 
-  var state = { done: {}, notes: {}, log: {}, ex: [], times: {}, v: 6 };
+  var state = { done: {}, notes: {}, log: {}, ex: [], times: {}, rest: { len: 90, snd: true, end: null, tot: 0 }, v: 6 };
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var view = new Date(today.getFullYear(), today.getMonth(), 1);
   if (view < START) view = new Date(START);
@@ -542,6 +571,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         if (day.length) out.log[k] = day;
       }
     }
+    var rs = data && data.rest, rl = rs ? Math.round(+rs.len) : 90, re = rs ? +rs.end : 0, rt = rs ? +rs.tot : 0;
+    out.rest = { len: rl >= 10 && rl <= 900 ? rl : 90, snd: !(rs && rs.snd === false), end: re > 0 ? re : null, tot: rt > 0 ? rt : 0 };
     var tz = data && data.times;
     if (tz && typeof tz === "object") {
       for (k in tz) {
@@ -839,6 +870,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     $("home").hidden = true;
     $("dayview").hidden = false;
     renderDay();
+    syncRest();
     window.scrollTo(0, 0);
   }
   function closeDay() {
@@ -847,6 +879,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     openKey = null;
     $("dayview").hidden = true;
     $("home").hidden = false;
+    syncRest();
     renderHome();
     window.scrollTo(0, 0);
   }
@@ -1316,6 +1349,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     exKey = id;
     $("dayview").hidden = true;
     $("exview").hidden = false;
+    syncRest();
     renderEx();
     window.scrollTo(0, 0);
   }
@@ -1323,6 +1357,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     exKey = null;
     $("exview").hidden = true;
     $("dayview").hidden = false;
+    syncRest();
     renderDay();
     window.scrollTo(0, 0);
   }
@@ -1592,6 +1627,126 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     changed();
   });
 
+  /* ---------- stoper przerwy ---------- */
+  var REST_LENS = [60, 90, 120, 180];
+  var restTick = null, restDoneAt = 0, actx = null, beeps = [], wake = null;
+  function fmtClock(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ":" + pad(sec % 60); }
+  function cancelBeep() {
+    beeps.forEach(function (o) { try { o.stop(); o.disconnect(); } catch (e) {} });
+    beeps = [];
+  }
+  function scheduleBeep(sec) {
+    // trzy krótkie sygnały zaplanowane z góry, żeby zagrały nawet gdy strona chwilę nie działa
+    cancelBeep();
+    if (!state.rest.snd) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!actx) actx = new AC();
+      if (actx.state === "suspended") actx.resume();
+      var t0 = actx.currentTime + sec;
+      for (var i = 0; i < 3; i++) {
+        var o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * 0.3;
+        o.type = "sine"; o.frequency.value = 880;
+        g.gain.value = 0.0001;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+        o.connect(g); g.connect(actx.destination);
+        o.start(t); o.stop(t + 0.22);
+        beeps.push(o);
+      }
+    } catch (e) {}
+  }
+  function keepAwake(on) {
+    // w czasie przerwy ekran nie gaśnie (jeśli telefon na to pozwala)
+    try {
+      if (on && !wake && navigator.wakeLock) {
+        navigator.wakeLock.request("screen").then(function (w) {
+          wake = w;
+          w.addEventListener("release", function () { if (wake === w) wake = null; });
+          if (!state.rest.end) { w.release(); }
+        }).catch(function () {});
+      } else if (!on && wake) { wake.release().catch(function () {}); wake = null; }
+    } catch (e) {}
+  }
+  function restStart(sec) {
+    state.rest.tot = sec * 1000;
+    state.rest.end = Date.now() + sec * 1000;
+    restDoneAt = 0;
+    scheduleBeep(sec);
+    keepAwake(true);
+    changed();
+    paintRest();
+  }
+  function restStop() {
+    state.rest.end = null;
+    restDoneAt = 0;
+    cancelBeep();
+    keepAwake(false);
+    changed();
+    paintRest();
+  }
+  function paintRest() {
+    var r = state.rest, box = $("rest"), now = Date.now();
+    if (r.end && r.end <= now) {                       // przerwa właśnie się skończyła
+      var late = now - r.end;
+      r.end = null;
+      keepAwake(false);
+      changed();
+      if (late < 60000) {
+        restDoneAt = now;
+        if (late < 3000) { try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {} }
+      }
+    }
+    if (restDoneAt && now - restDoneAt > 8000) restDoneAt = 0;
+    var run = !!r.end, done = !run && !!restDoneAt;
+    box.classList.toggle("run", run);
+    box.classList.toggle("done", done);
+    $("rest-lab").textContent = run ? "Odpoczywasz" : done ? "Koniec przerwy" : "Przerwa";
+    $("rest-clock").textContent = run ? fmtClock((r.end - now) / 1000) : done ? "0:00" : fmtClock(r.len);
+    $("rest-go").textContent = run ? "Stop" : "Start";
+    $("rest-add").hidden = !run;
+    $("rest-pg").hidden = !run;
+    if (run) $("rest-bar").style.width = Math.max(0, Math.min(100, (r.end - now) / r.tot * 100)) + "%";
+    $("rest-time").setAttribute("aria-label", "Przerwa " + fmtClock(r.len) + ". Zmień długość");
+    if ((run || done) && !restTick) restTick = setInterval(paintRest, 250);
+    if (!run && !done && restTick) { clearInterval(restTick); restTick = null; }
+  }
+  function syncRest() {
+    // pasek stopera jest tylko na ekranie dzisiejszego dnia
+    var show = !$("dayview").hidden && openKey === todayKey();
+    $("rest").hidden = !show;
+    $("dayview").classList.toggle("has-rest", show);
+    if (show) paintRest();
+  }
+  $("rest-go").addEventListener("click", function () {
+    if (state.rest.end) restStop(); else restStart(state.rest.len);
+  });
+  $("rest-add").addEventListener("click", function () {
+    var r = state.rest;
+    if (!r.end) return;
+    r.end = Math.min(r.end + 30000, Date.now() + 900000);
+    r.tot = Math.max(r.tot, r.end - Date.now());
+    scheduleBeep((r.end - Date.now()) / 1000);
+    changed();
+    paintRest();
+  });
+  $("rest-time").addEventListener("click", function () {
+    var acts = REST_LENS.map(function (sec) {
+      return { label: (state.rest.len === sec ? "✓ " : "") + fmtClock(sec), run: function () {
+        state.rest.len = sec;
+        if (state.rest.end) restStart(sec); else { changed(); paintRest(); }
+      } };
+    });
+    acts.push({ label: "Dźwięk na koniec: " + (state.rest.snd ? "włączony" : "wyłączony"), run: function () {
+      state.rest.snd = !state.rest.snd;
+      if (state.rest.end) scheduleBeep((state.rest.end - Date.now()) / 1000);
+      changed();
+    } });
+    sheet("Długość przerwy", null, acts);
+  });
+
   function tickDur() {
     var k = todayKey(), t = state.times[k];
     if (!t || t.e) return;
@@ -1605,6 +1760,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     var was = today.getTime();
     refreshToday();
     settleTimes();
+    if (state.rest.end) keepAwake(true);
+    syncRest();
     if (!$("home").hidden) renderHome();
     else if (today.getTime() !== was && !$("dayview").hidden && !$("sheet") && ui.noteAt == null) renderDay();
     else tickDur();
@@ -1612,6 +1769,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 
   readLocal();
   settleTimes();
+  if (state.rest.end && state.rest.end <= Date.now()) state.rest.end = null;
   renderHome();
   setStatus("Zapisane w tym telefonie.");
   if ("serviceWorker" in navigator) {
