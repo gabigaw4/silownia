@@ -390,6 +390,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     <section class="card" aria-label="Treningi">
       <div class="list-head"><h2>Treningi</h2><span id="list-count"></span></div>
       <div id="list"></div>
+      <button class="add-set" id="pdf" type="button" style="margin-top: 12px">Zapisz PDF</button>
     </section>
 
     <div class="status" id="status" role="status"></div>
@@ -451,7 +452,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     e16: { e: "M10 42V11Q10 6 15 6H24M8 42H40M25 23V30M38 15V23", h: [19, 13], f: "M20 18L18 32H28V42M20 19H38", a: "M36 11H27M29.5 8.5L27 11L29.5 13.5" }
   };
   var ICON_OTHER = { f: "M15 24H33M11 19V29M15 16V32M33 16V32M37 19V29" };
-  var VERSION = 23;                           // ten sam numer co w sw.js
+  var VERSION = 24;                           // ten sam numer co w sw.js
   var QUICK_NOTES = ["z pomocą", "lekko"];
   var NOTE_MAX = 300;
   var LS_KEY = "gym-log-v1";
@@ -1775,6 +1776,342 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     if (!$("home").hidden) { renderHome(); autoUpdate(); }
     else if (today.getTime() !== was && !$("dayview").hidden && !$("sheet") && ui.noteAt == null) renderDay();
     else tickDur();
+  });
+
+  /* ---------- PDF miesiąca ---------- */
+  var PW = 595.28, PH = 841.89, PM = 46, PS = 2.5;      // A4 w punktach, margines, skala obrazu
+  var PC = { ink: "#1C1C1E", mut: "#6C6C70", hair: "#D9D9DE", green: "#1F7A36", soft: "#E3F4E7", eq: "#9A9AA0", arrow: "#D85A30" };
+  var PFONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif';
+
+  function pfont(g, size, weight) { g.font = (weight || 400) + " " + size + "px " + PFONT; }
+  function pw(g, t, size, weight) { pfont(g, size, weight); return g.measureText(t).width; }
+  function ptext(g, t, x, y, o) {
+    o = o || {};
+    pfont(g, o.size || 11, o.weight);
+    g.fillStyle = o.color || PC.ink;
+    g.textAlign = o.align || "left";
+    g.fillText(t, x, y);
+  }
+  function pfit(g, t, maxW, size, weight) {
+    if (pw(g, t, size, weight) <= maxW) return t;
+    var s = t;
+    while (s.length > 1 && pw(g, s + "…", size, weight) > maxW) s = s.slice(0, -1);
+    return s.replace(/[\s,·:]+$/, "") + "…";
+  }
+  function pwrap(g, t, maxW, size, weight, sep) {
+    // dzieli tekst na linie; sep = ", " łamie tylko między seriami
+    var parts = t.split(sep || " "), lines = [], cur = "";
+    parts.forEach(function (p, n) {
+      var piece = p + (sep && sep !== " " && n < parts.length - 1 ? sep.replace(/\s+$/, "") : "");
+      var next = cur ? cur + " " + piece : piece;
+      if (cur && pw(g, next, size, weight) > maxW) { lines.push(cur); cur = piece; } else cur = next;
+    });
+    if (cur) lines.push(cur);
+    return lines.map(function (l) { return pfit(g, l, maxW, size, weight); });
+  }
+  function pline(g, x1, y, x2) {
+    g.strokeStyle = PC.hair; g.lineWidth = 0.6; g.lineCap = "butt";
+    g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y); g.stroke();
+  }
+  function picon(g, id, x, y, sz) {
+    var d = ICONS[id] || ICON_OTHER;
+    g.save();
+    g.translate(x, y); g.scale(sz / 48, sz / 48);
+    g.lineCap = "round"; g.lineJoin = "round";
+    if (d.e) { g.strokeStyle = PC.eq; g.lineWidth = 2.6; g.stroke(new Path2D(d.e)); }
+    if (d.o) { g.strokeStyle = PC.eq; g.lineWidth = 2.6; g.beginPath(); g.arc(d.o[0], d.o[1], d.o[2], 0, Math.PI * 2); g.stroke(); }
+    if (d.c) { g.strokeStyle = PC.eq; g.lineWidth = 1.5; g.stroke(new Path2D(d.c)); }
+    if (d.h) { g.fillStyle = PC.ink; g.beginPath(); g.arc(d.h[0], d.h[1], 3.2, 0, Math.PI * 2); g.fill(); }
+    if (d.f) { g.strokeStyle = PC.ink; g.lineWidth = 2.6; g.stroke(new Path2D(d.f)); }
+    if (d.a) { g.strokeStyle = PC.arrow; g.lineWidth = 2.4; g.stroke(new Path2D(d.a)); }
+    g.restore();
+  }
+  function ptag(g, t, x, y) {
+    var w = pw(g, t, 8.5, 600) + 10;
+    g.fillStyle = PC.soft;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x, y - 9, w, 12.5, 4); else g.rect(x, y - 9, w, 12.5);
+    g.fill();
+    ptext(g, t, x + 5, y, { size: 8.5, weight: 600, color: PC.green });
+    return w;
+  }
+
+  function setsText(ex, sets) {
+    // wszystkie serie po kolei, np. "6×55, 2×60, 3×55 kg" albo "L 12×5 · P 10×5 kg"
+    function list(fr, fw) {
+      var kg = false, out = [];
+      sets.forEach(function (s) {
+        var r = s[fr], w = ex.nokg ? null : s[fw];
+        if (r == null && w == null) return;
+        if (w != null) kg = true;
+        out.push(r != null && w != null ? r + "×" + fmt(w) : r != null ? String(r) : fmt(w));
+      });
+      return { t: out.join(", "), kg: kg, n: out.length };
+    }
+    var l = list("r", "w");
+    if (!ex.side) return l.n ? l.t + (l.kg ? " kg" : " powt.") : "";
+    var p = list("pr", "pw"), kg = l.kg || p.kg;
+    return [l.n ? "L " + l.t : "", p.n ? "P " + p.t : ""].filter(Boolean).join(" · ") + (l.n || p.n ? (kg ? " kg" : " powt.") : "");
+  }
+
+  function monthData(y, m) {
+    var days = new Date(y, m + 1, 0).getDate(), first = y + "-" + pad(m + 1) + "-01";
+    var o = { y: y, m: m, days: days, lead: dow(new Date(y, m, 1)), done: 0, planned: 0, time: 0, sets: 0, cells: [], rows: [], recs: [] };
+    var best = {}, i;
+    for (i = 1; i <= days; i++) {
+      var d = new Date(y, m, i), k = key(d), lg = state.log[k] || [], t = state.times[k];
+      var isDone = !!state.done[k], isPlan = planned(d);
+      if (isPlan) o.planned++;
+      if (isDone) o.done++;
+      o.cells.push(isDone ? 2 : isPlan ? 1 : 0);
+      if (t && t.e) o.time += t.e - t.s;
+      lg.forEach(function (en) {
+        var ex = exById(en.e) || {};
+        o.sets += filled(en.s).length;
+        var b = best[en.e] || (best[en.e] = { w: null, r: null });
+        en.s.forEach(function (s) {
+          [s.w, s.pw].forEach(function (x) { if (x != null && !ex.nokg && (b.w == null || x > b.w)) b.w = x; });
+          [s.r, s.pr].forEach(function (x) { if (x != null && (b.r == null || x > b.r)) b.r = x; });
+        });
+      });
+      if (isDone || lg.length) o.rows.push({ k: k, d: d, log: lg, dur: t && t.e ? t.e - t.s : null, note: state.notes[k] || "" });
+    }
+    state.ex.forEach(function (ex) {
+      var b = best[ex.id];
+      if (!b) return;
+      var reps = !!ex.nokg || (b.w == null && bestBefore(ex.id, first, false) == null);
+      var now = reps ? b.r : b.w, prev = bestBefore(ex.id, first, reps);
+      if (now == null || prev == null || now <= prev) return;
+      o.recs.push({ id: ex.id, name: ex.name, val: fmt(now) + (reps ? " powt." : " kg"), diff: "(+" + fmt(Math.round((now - prev) * 100) / 100) + ")" });
+    });
+    return o;
+  }
+
+  function pdfPages(md) {
+    // układa strony jako listy funkcji rysujących; liczenie szerokości na pomocniczym płótnie
+    var mc = document.createElement("canvas").getContext("2d");
+    var pages = [], cur, yy, L = PM, R = PW - PM, title = MONTHS[md.m] + " " + md.y;
+    function page() { cur = []; pages.push(cur); }
+    function put(fn) { cur.push(fn); }
+
+    /* strona 1: podsumowanie */
+    page();
+    put(function (g) {
+      ptext(g, "Siłownia", L, PM + 8, { size: 11, weight: 600, color: PC.green });
+      ptext(g, title, L, PM + 38, { size: 27, weight: 700 });
+      ptext(g, "pon · śr · pt", R, PM + 38, { size: 11, color: PC.mut, align: "right" });
+      pline(g, L, PM + 52, R);
+      var stats = [
+        [md.done + " / " + md.planned, pl(md.done, "trening", "treningi", "treningów").replace(/^\d+ /, "")],
+        [md.time ? fmtDur(md.time) : "–", "czas razem"],
+        [String(md.sets), pl(md.sets, "seria", "serie", "serii").replace(/^\d+ /, "")],
+        [String(md.recs.length), pl(md.recs.length, "rekord", "rekordy", "rekordów").replace(/^\d+ /, "")]
+      ], cw = (R - L) / 4;
+      stats.forEach(function (s, n) {
+        ptext(g, s[0], L + n * cw, PM + 86, { size: 20, weight: 700 });
+        ptext(g, s[1], L + n * cw, PM + 101, { size: 10.5, color: PC.mut });
+      });
+      // kalendarz
+      var cx = L, cy = PM + 134, cell = 32, rh = 27;
+      ptext(g, "Kalendarz", cx, cy, { size: 11, weight: 600, color: PC.green });
+      pline(g, cx, cy + 7, cx + 7 * cell);
+      DOW.forEach(function (n, i) {
+        ptext(g, n, cx + i * cell + cell / 2, cy + 26, { size: 9.5, weight: 600, color: PLAN.indexOf(i) !== -1 ? PC.ink : PC.mut, align: "center" });
+      });
+      md.cells.forEach(function (st, i) {
+        var pos = md.lead + i, x = cx + (pos % 7) * cell + cell / 2, y = cy + 46 + Math.floor(pos / 7) * rh;
+        if (st) {
+          g.beginPath(); g.arc(x, y, 10.5, 0, Math.PI * 2);
+          if (st === 2) { g.fillStyle = PC.green; g.fill(); } else { g.strokeStyle = PC.green; g.lineWidth = 1; g.stroke(); }
+        }
+        ptext(g, String(i + 1), x, y + 3.6, { size: 10.5, weight: st ? 600 : 400, color: st === 2 ? "#FFFFFF" : st ? PC.ink : PC.mut, align: "center" });
+      });
+      // rekordy
+      var rx = L + 262, ry = PM + 134;
+      ptext(g, "Rekordy miesiąca", rx, ry, { size: 11, weight: 600, color: PC.green });
+      pline(g, rx, ry + 7, R);
+      if (!md.recs.length) ptext(g, "Brak nowych rekordów w tym miesiącu.", rx, ry + 28, { size: 10.5, color: PC.mut });
+      md.recs.slice(0, 9).forEach(function (r, n) {
+        var y = ry + 28 + n * 21, dw = pw(g, r.diff, 10, 400), vw = pw(g, r.val, 10.5, 600);
+        picon(g, r.id, rx, y - 12, 16);
+        ptext(g, r.diff, R, y, { size: 10, color: PC.mut, align: "right" });
+        ptext(g, r.val, R - dw - 4, y, { size: 10.5, weight: 600, align: "right" });
+        ptext(g, pfit(g, r.name, R - rx - 22 - dw - vw - 14, 10.5), rx + 22, y, { size: 10.5 });
+      });
+      if (md.recs.length > 9) ptext(g, "+ " + (md.recs.length - 9) + " więcej", rx, ry + 28 + 9 * 21, { size: 10, color: PC.mut });
+      // lista treningów
+      var ly = PM + 352, max = 20;
+      ptext(g, "Treningi", L, ly, { size: 11, weight: 600, color: PC.green });
+      pline(g, L, ly + 7, R);
+      if (!md.rows.length) ptext(g, "Brak treningów w tym miesiącu.", L, ly + 28, { size: 10.5, color: PC.mut });
+      md.rows.slice(0, max).forEach(function (r, n) {
+        var y = ly + 28 + n * 18;
+        ptext(g, DOW[dow(r.d)] + " " + pad(r.d.getDate()) + "." + pad(md.m + 1), L, y, { size: 10.5, weight: 600 });
+        ptext(g, r.dur ? fmtDur(r.dur) : "", L + 54, y, { size: 10.5, color: PC.mut });
+        var names = r.log.map(function (en) { return exName(en.e); }).join(", ");
+        ptext(g, pfit(g, names || "bez wpisanych ćwiczeń", R - L - 122, 10.5), L + 122, y, { size: 10.5, color: names ? PC.ink : PC.mut });
+      });
+      if (md.rows.length > max) ptext(g, "+ " + (md.rows.length - max) + " więcej, wszystkie są w dzienniku", L, ly + 28 + max * 18, { size: 10, color: PC.mut });
+    });
+
+    /* kolejne strony: dziennik */
+    var TOP = PM + 62, BOT = PH - 48;
+    function jpage() {
+      page();
+      put(function (g) {
+        ptext(g, "Siłownia", L, PM + 8, { size: 11, weight: 600, color: PC.green });
+        ptext(g, title + " · dziennik", L, PM + 32, { size: 18, weight: 700 });
+        pline(g, L, PM + 44, R);
+      });
+      yy = TOP;
+    }
+    var logged = md.rows.filter(function (r) { return r.log.length; });
+    if (logged.length) jpage();
+    logged.forEach(function (r) {
+      var prs = prInfo(r.k), rows = [];
+      r.log.forEach(function (en, i) {
+        var ex = exById(en.e) || { id: en.e, name: "Ćwiczenie" };
+        var name = ex.name, rec = prs[i] ? "rekord" : "";
+        var nameW = Math.min(pw(mc, name, 11, 600), 205), tagW = rec ? pw(mc, rec, 8.5, 600) + 16 : 0;
+        var setsW = R - (L + 24 + nameW + tagW + 14);
+        var lines = pwrap(mc, setsText(ex, en.s) || "bez wpisanych serii", setsW, 11, 400, ", ");
+        var notes = [];
+        en.s.forEach(function (s, j) {
+          if (s.n) pwrap(mc, "seria " + (j + 1) + ": " + s.n, 330, 9.5).forEach(function (l) { notes.push(l); });
+        });
+        rows.push({ ex: ex, name: pfit(mc, name, 205, 11, 600), nameW: nameW, rec: rec, lines: lines, notes: notes, h: 21 + (lines.length - 1) * 13 + notes.length * 12 + (notes.length ? 2 : 0) });
+      });
+      var noteLines = r.note ? pwrap(mc, "Notatka: " + r.note, R - L - 24, 10) : [];
+      var headH = 30;
+      if (yy + headH + (rows[0] ? rows[0].h : 0) > BOT) jpage();
+      (function (y, first) {
+        put(function (g) {
+          if (!first) pline(g, L, y, R);
+          ptext(g, DOW_FULL[dow(r.d)] + ", " + r.d.getDate() + " " + MONTHS_GEN[md.m], L, y + 20, { size: 12.5, weight: 700 });
+          if (r.dur) ptext(g, fmtDur(r.dur), R, y + 20, { size: 10.5, color: PC.mut, align: "right" });
+        });
+      })(yy, yy === TOP);
+      yy += headH;
+      rows.forEach(function (row) {
+        if (yy + row.h > BOT) jpage();
+        (function (y) {
+          put(function (g) {
+            picon(g, row.ex.id, L, y + 1, 17);
+            ptext(g, row.name, L + 24, y + 13.5, { size: 11, weight: 600 });
+            if (row.rec) ptag(g, row.rec, L + 24 + row.nameW + 6, y + 13);
+            row.lines.forEach(function (l, n) { ptext(g, l, R, y + 13.5 + n * 13, { size: 11, align: "right", color: l === "bez wpisanych serii" ? PC.mut : PC.ink }); });
+            row.notes.forEach(function (l, n) { ptext(g, l, R, y + 13.5 + (row.lines.length - 1) * 13 + 13 + n * 12, { size: 9.5, color: PC.mut, align: "right" }); });
+          });
+        })(yy);
+        yy += row.h;
+      });
+      if (noteLines.length) {
+        if (yy + noteLines.length * 13 + 4 > BOT) jpage();
+        (function (y) {
+          put(function (g) { noteLines.forEach(function (l, n) { ptext(g, l, L + 24, y + 12 + n * 13, { size: 10, color: PC.mut }); }); });
+        })(yy);
+        yy += noteLines.length * 13 + 4;
+      }
+      yy += 12;
+    });
+    return pages;
+  }
+
+  function blobBytes(blob) {
+    if (blob.arrayBuffer) return blob.arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () { res(new Uint8Array(fr.result)); };
+      fr.onerror = rej;
+      fr.readAsArrayBuffer(blob);
+    });
+  }
+  function pdfFromJpegs(imgs) {
+    // prosty plik PDF: każda strona to jeden obraz JPEG na całą kartkę A4
+    var enc = new TextEncoder(), parts = [], offs = [], pos = 0, n = imgs.length;
+    function add(x) { var b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); pos += b.length; }
+    function obj(id, body) { offs[id] = pos; add(id + " 0 obj\n" + body + "\nendobj\n"); }
+    add("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    var kids = [];
+    for (var i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
+    obj(2, "<< /Type /Pages /Count " + n + " /Kids [" + kids.join(" ") + "] >>");
+    imgs.forEach(function (im, i) {
+      var p = 3 + i * 3, c = p + 1, x = p + 2;
+      obj(p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + PW + " " + PH + "] /Resources << /XObject << /Im0 " + x + " 0 R >> >> /Contents " + c + " 0 R >>");
+      var cs = "q " + PW + " 0 0 " + PH + " 0 0 cm /Im0 Do Q";
+      obj(c, "<< /Length " + cs.length + " >>\nstream\n" + cs + "\nendstream");
+      offs[x] = pos;
+      add(x + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + im.w + " /Height " + im.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + im.bytes.length + " >>\nstream\n");
+      add(im.bytes);
+      add("\nendstream\nendobj\n");
+    });
+    var total = 3 + n * 3, xref = pos, t = "xref\n0 " + total + "\n0000000000 65535 f \n";
+    for (var k = 1; k < total; k++) t += ("0000000000" + offs[k]).slice(-10) + " 00000 n \n";
+    add(t + "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+    return new Blob(parts, { type: "application/pdf" });
+  }
+  function buildPdf(y, m) {
+    var pages = pdfPages(monthData(y, m)), imgs = [];
+    var c = document.createElement("canvas");
+    c.width = Math.round(PW * PS); c.height = Math.round(PH * PS);
+    var g = c.getContext("2d");
+    function one(i) {
+      if (i >= pages.length) return Promise.resolve();
+      g.setTransform(PS, 0, 0, PS, 0, 0);
+      g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, PW, PH);
+      g.textBaseline = "alphabetic";
+      pages[i].forEach(function (fn) { fn(g); });
+      ptext(g, "strona " + (i + 1) + " z " + pages.length, PW / 2, PH - 26, { size: 9, color: PC.mut, align: "center" });
+      return new Promise(function (res, rej) {
+        c.toBlob(function (b) { if (b) res(b); else rej(new Error("canvas")); }, "image/jpeg", 0.9);
+      }).then(blobBytes).then(function (bytes) {
+        imgs.push({ bytes: bytes, w: c.width, h: c.height });
+        return new Promise(function (r) { setTimeout(r, 0); });       // oddech dla przeglądarki między stronami
+      }).then(function () { return one(i + 1); });
+    }
+    return one(0).then(function () {
+      return { blob: pdfFromJpegs(imgs), pages: pages.length, name: "Silownia-" + y + "-" + pad(m + 1) + ".pdf" };
+    });
+  }
+  function deliverPdf(res) {
+    var file = null;
+    try { file = new File([res.blob], res.name, { type: "application/pdf" }); } catch (e) {}
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(function () {});
+      return;
+    }
+    var a = document.createElement("a"), url = URL.createObjectURL(res.blob);
+    a.href = url; a.download = res.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  var pdfJob = 0;
+  $("pdf").addEventListener("click", function () {
+    var seen = {}, months = [];
+    Object.keys(state.log).concat(Object.keys(state.done)).sort().reverse().forEach(function (k) {
+      var mk = k.slice(0, 7);
+      if (seen[mk] || (state.log[k] && !state.log[k].length && !state.done[k])) return;
+      seen[mk] = true; months.push(mk);
+    });
+    if (!months.length) { setStatus("Nie ma jeszcze treningów do zapisania w PDF."); return; }
+    sheet("Zapisz PDF", "Wybierz miesiąc", months.slice(0, 6).map(function (mk) {
+      var y = +mk.slice(0, 4), m = +mk.slice(5, 7) - 1;
+      return { label: MONTHS[m] + " " + y, run: function () {
+        var job = ++pdfJob;
+        sheet("Przygotowuję PDF…", MONTHS[m] + " " + y, []);
+        setTimeout(function () {
+          buildPdf(y, m).then(function (res) {
+            if (job !== pdfJob || !$("sheet")) return;        // anulowano
+            sheet("PDF gotowy", res.name + " · " + pl(res.pages, "strona", "strony", "stron"), [
+              { label: "Zapisz lub drukuj", run: function () { deliverPdf(res); } }
+            ]);
+          }).catch(function () {
+            if (job === pdfJob) sheet("Nie udało się przygotować PDF", "Spróbuj jeszcze raz.", []);
+          });
+        }, 60);
+      } };
+    }));
   });
 
   /* ---------- aktualizacja ---------- */
