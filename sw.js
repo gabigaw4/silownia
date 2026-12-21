@@ -1,5 +1,5 @@
 // Dzięki temu aplikacja otwiera się też bez internetu.
-const CACHE = "silownia-v22";
+const CACHE = "silownia-v23";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -16,11 +16,12 @@ self.addEventListener("activate", (e) => {
 });
 
 // Najpierw internet (żeby poprawki docierały), a gdy go nie ma, zapisana kopia.
+// "no-cache" = zawsze pytaj serwer o świeży plik, zamiast brać kopię przeglądarki sprzed kilku minut.
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(req)
+    fetch(req.url, { cache: "no-cache" })
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

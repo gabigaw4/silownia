@@ -348,6 +348,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 .rm { flex: none; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--fill); color: var(--red); font-size: 15px; cursor: pointer; }
 .muted-note { font-size: 15px; color: var(--muted); margin-top: 8px; }
 
+.ver { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: -8px; font-size: 15px; color: var(--muted); }
+.ver .link { font-size: 15px; }
 .status { text-align: center; font-size: 14px; color: var(--muted); min-height: 20px; padding: 0 8px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -391,6 +393,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     </section>
 
     <div class="status" id="status" role="status"></div>
+    <div class="ver"><span id="ver"></span><button class="link" id="upd" type="button">Sprawdź aktualizację</button></div>
   </div>
 
   <div class="view" id="dayview" hidden></div>
@@ -448,6 +451,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     e16: { e: "M10 42V11Q10 6 15 6H24M8 42H40M25 23V30M38 15V23", h: [19, 13], f: "M20 18L18 32H28V42M20 19H38", a: "M36 11H27M29.5 8.5L27 11L29.5 13.5" }
   };
   var ICON_OTHER = { f: "M15 24H33M11 19V29M15 16V32M33 16V32M37 19V29" };
+  var VERSION = 23;                           // ten sam numer co w sw.js
   var QUICK_NOTES = ["z pomocą", "lekko"];
   var NOTE_MAX = 300;
   var LS_KEY = "gym-log-v1";
@@ -1768,9 +1772,47 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     settleTimes();
     if (state.rest.end) keepAwake(true);
     syncRest();
-    if (!$("home").hidden) renderHome();
+    if (!$("home").hidden) { renderHome(); autoUpdate(); }
     else if (today.getTime() !== was && !$("dayview").hidden && !$("sheet") && ui.noteAt == null) renderDay();
     else tickDur();
+  });
+
+  /* ---------- aktualizacja ---------- */
+  function newerVersion() {
+    // sprawdza w internecie, czy jest nowsza wersja niż ta otwarta
+    if (navigator.onLine === false) return Promise.resolve(-1);
+    return fetch("sw.js", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+      var m = /silownia-v(\d+)/.exec(t), n = m ? +m[1] : 0;
+      return n > VERSION ? n : 0;
+    }).catch(function () { return -1; });
+  }
+  function reloadApp() {
+    var go = function () { location.reload(); };
+    try {
+      navigator.serviceWorker.getRegistration().then(function (r) { return r ? r.update() : null; }).catch(function () {}).then(go);
+    } catch (e) { go(); }
+  }
+  function autoUpdate() {
+    // po powrocie do aplikacji: jeśli jest nowsza wersja, wczytaj ją (raz na wersję, żeby nie kręcić się w kółko)
+    if (state.rest.end || $("sheet")) return;
+    newerVersion().then(function (n) {
+      if (n <= 0 || $("home").hidden || $("sheet")) return;
+      var tried = 0;
+      try { tried = +sessionStorage.getItem("gym-upd") || 0; sessionStorage.setItem("gym-upd", n); } catch (e) { return; }
+      if (tried !== n) reloadApp();
+    });
+  }
+  $("ver").textContent = "Wersja " + VERSION;
+  $("upd").addEventListener("click", function () {
+    var b = this;
+    if (b.disabled) return;
+    b.disabled = true;
+    b.textContent = "Sprawdzam…";
+    newerVersion().then(function (n) {
+      if (n > 0) { b.textContent = "Wczytuję wersję " + n + "…"; reloadApp(); return; }
+      b.textContent = n < 0 ? "Brak internetu" : "Masz najnowszą";
+      setTimeout(function () { b.textContent = "Sprawdź aktualizację"; b.disabled = false; }, 2500);
+    });
   });
 
   readLocal();
