@@ -452,14 +452,15 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     e16: { e: "M10 42V11Q10 6 15 6H24M8 42H40M25 23V30M38 15V23", h: [19, 13], f: "M20 18L18 32H28V42M20 19H38", a: "M36 11H27M29.5 8.5L27 11L29.5 13.5" }
   };
   var ICON_OTHER = { f: "M15 24H33M11 19V29M15 16V32M33 16V32M37 19V29" };
-  var VERSION = 24;                           // ten sam numer co w sw.js
+  var FLY_SCALE = [4.5, 11, 18, 25, 32, 39, 45, 52, 59, 66, 73, 79, 86, 93, 100, 107, 113, 120, 127, 134];
+  var VERSION = 25;                           // ten sam numer co w sw.js
   var QUICK_NOTES = ["z pomocą", "lekko"];
   var NOTE_MAX = 300;
   var LS_KEY = "gym-log-v1";
   var KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   var ID_RE = /^[a-z0-9]{1,24}$/;
 
-  var state = { done: {}, notes: {}, log: {}, ex: [], times: {}, rest: { len: 90, snd: true, end: null, tot: 0 }, v: 10 };
+  var state = { done: {}, notes: {}, log: {}, ex: [], times: {}, rest: { len: 90, snd: true, end: null, tot: 0 }, v: 11 };
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var view = new Date(today.getFullYear(), today.getMonth(), 1);
   if (view < START) view = new Date(START);
@@ -592,13 +593,17 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         if (ts > 0) out.times[k] = { s: ts, e: te > ts ? te : null, a: ta >= ts ? ta : null };
       }
     }
-    out.v = 10;
+    out.v = 11;
     // ćwiczenia dodane w nowszych wersjach: [wersja, id, pozycja w DEFAULT_EX]
     [[4, "e10", 9], [5, "e11", 10], [6, "e12", 11], [7, "e13", 12], [8, "e14", 13], [9, "e15", 14], [10, "e16", 15]].forEach(function (nw) {
       if ((data && data.v >= nw[0]) || out.ex.some(function (e) { return e.id === nw[1]; })) return;
       var at = 0;                                  // wstawiamy zaraz za pozostałymi wbudowanymi
       out.ex.forEach(function (e, n) { if (/^e\d+$/.test(e.id)) at = n + 1; });
       out.ex.splice(at, 0, { id: nw[1], name: DEFAULT_EX[nw[2]], hidden: false, side: false, nokg: false, step: 2.5, sm: false, scale: [] });
+    });
+    if (!(data && data.v >= 11)) out.ex.forEach(function (e) {
+      // skala ze stosu na maszynie do rozpiętek (przód i tył)
+      if (e.id === "e4" || e.id === "e5") { e.sm = true; e.scale = FLY_SCALE.slice(); }
     });
     if (!(data && data.v >= 3)) out.ex.forEach(function (e) { if (e.id === "e3") e.nokg = true; });
     if (!(data && data.v >= 2)) {
@@ -648,6 +653,10 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     }
     return null;
   }
+  function val(s, f) {
+    // wynik, który się liczy; 0 powtórzeń = nieudana próba, więc nie liczy się do rekordów
+    return (f === "w" || f === "r" ? s.r : s.pr) === 0 ? null : s[f];
+  }
   function bestBefore(exId, k, reps) {
     // najlepszy wcześniejszy wynik: kg albo (reps = true) powtórzenia w jednej serii
     var best = null, fa = reps ? "r" : "w", fb = reps ? "pr" : "pw";
@@ -655,8 +664,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       state.log[dk].forEach(function (en) {
         if (en.e !== exId) return;
         en.s.forEach(function (s) {
-          if (s[fa] != null && (best == null || s[fa] > best)) best = s[fa];
-          if (s[fb] != null && (best == null || s[fb] > best)) best = s[fb];
+          [val(s, fa), val(s, fb)].forEach(function (x) { if (x != null && (best == null || x > best)) best = x; });
         });
       });
     });
@@ -906,7 +914,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       if (prev == null) return;
       var bi = -1, bv = prev, fa = reps ? "r" : "w", fb = reps ? "pr" : "pw";
       en.s.forEach(function (s, j) {
-        var m = Math.max(s[fa] == null ? -1 : s[fa], s[fb] == null ? -1 : s[fb]);
+        var a = val(s, fa), b = val(s, fb), m = Math.max(a == null ? -1 : a, b == null ? -1 : b);
         if (m > bv) { bv = m; bi = j; }
       });
       if (bi >= 0) res[i] = { j: bi, t: reps ? "Rekord powtórzeń" : "Rekord" };
@@ -1242,7 +1250,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         if (!f.length) return;
         en.s.forEach(function (s, j) { if (s.n) nts.push("seria " + (j + 1) + ": " + s.n); });
         f.forEach(function (s) {
-          (useReps ? [s.r, s.pr] : [s.w, s.pw]).forEach(function (x) { if (x != null && (top == null || x > top)) top = x; });
+          (useReps ? [val(s, "r"), val(s, "pr")] : [val(s, "w"), val(s, "pw")]).forEach(function (x) { if (x != null && (top == null || x > top)) top = x; });
         });
         out.push({ k: dk, sets: f, top: top, notes: nts });
       });
@@ -1870,8 +1878,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         o.sets += filled(en.s).length;
         var b = best[en.e] || (best[en.e] = { w: null, r: null });
         en.s.forEach(function (s) {
-          [s.w, s.pw].forEach(function (x) { if (x != null && !ex.nokg && (b.w == null || x > b.w)) b.w = x; });
-          [s.r, s.pr].forEach(function (x) { if (x != null && (b.r == null || x > b.r)) b.r = x; });
+          [val(s, "w"), val(s, "pw")].forEach(function (x) { if (x != null && !ex.nokg && (b.w == null || x > b.w)) b.w = x; });
+          [val(s, "r"), val(s, "pr")].forEach(function (x) { if (x != null && (b.r == null || x > b.r)) b.r = x; });
         });
       });
       if (isDone || lg.length) o.rows.push({ k: k, d: d, log: lg, dur: t && t.e ? t.e - t.s : null, note: state.notes[k] || "" });
