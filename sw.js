@@ -1,5 +1,5 @@
 // Dzięki temu aplikacja otwiera się też bez internetu.
-const CACHE = "silownia-v29";
+const CACHE = "silownia-v30";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png"];
 
 self.addEventListener("install", (e) => {

@@ -113,7 +113,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 .noplan .dow div.on { color: var(--muted); }
 .noplan .day.plan:not(.done) .d { box-shadow: none; color: var(--muted); font-weight: 400; }
 .noplan .bar { display: none; }
-.nav { display: flex; gap: 8px; padding-bottom: 4px; }
+.nav { display: flex; gap: 8px; margin-bottom: -1px; }
 .nav button {
   width: 40px; height: 40px; border-radius: 50%;
   border: 0; background: var(--card); cursor: pointer;
@@ -383,7 +383,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       <div>
         <div class="eyebrow">Siłownia</div>
         <h1 id="title"></h1>
-        <div class="plan-line"><span id="plan-txt">pon · śr · pt</span><button class="plan-eye" id="plan-eye" type="button"></button></div>
+        <div class="plan-line" hidden><span id="plan-txt">pon · śr · pt</span><button class="plan-eye" id="plan-eye" type="button"></button></div>
       </div>
       <div class="nav">
         <button id="prev" type="button" aria-label="Poprzedni miesiąc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
@@ -497,7 +497,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   };
   var ICON_OTHER = { f: "M15 24H33M11 19V29M15 16V32M33 16V32M37 19V29" };
   var FLY_SCALE = [4.5, 11, 18, 25, 32, 39, 45, 52, 59, 66, 73, 79, 86, 93, 100, 107, 113, 120, 127, 134];
-  var VERSION = 29;                           // ten sam numer co w sw.js
+  var VERSION = 30;                           // ten sam numer co w sw.js
   var QUICK_NOTES = ["z pomocą", "lekko"];
   var NOTE_MAX = 300;
   var LS_KEY = "gym-log-v1";
@@ -938,7 +938,9 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   }
 
   /* ---------- widok dnia ---------- */
+  var homeY = 0, dayY = 0;   // miejsce, do którego wracamy po zamknięciu ekranu
   function openDay(k) {
+    homeY = window.scrollY;
     openKey = k;
     ui = { editList: false, addingCustom: false };
     $("home").hidden = true;
@@ -955,7 +957,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     $("home").hidden = false;
     syncRest();
     renderHome();
-    window.scrollTo(0, 0);
+    window.scrollTo(0, homeY);
   }
 
   function prInfo(k) {
@@ -1063,6 +1065,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     if (ui.focusSc) { var fs = $("sc-in-" + ui.focusSc); ui.focusSc = null; if (fs) fs.focus(); }
   }
   function openList() {
+    homeY = window.scrollY;
     listOpen = true;
     ui = { editList: true, addingCustom: false };
     $("home").hidden = true;
@@ -1076,7 +1079,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     $("listview").hidden = true;
     $("home").hidden = false;
     renderHome();
-    window.scrollTo(0, 0);
+    window.scrollTo(0, homeY);
   }
 
   function renderDay() {
@@ -1468,6 +1471,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     v.appendChild(hc);
   }
   function openEx(id) {
+    dayY = window.scrollY;
     exKey = id;
     $("dayview").hidden = true;
     $("exview").hidden = false;
@@ -1481,7 +1485,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     $("dayview").hidden = false;
     syncRest();
     renderDay();
-    window.scrollTo(0, 0);
+    window.scrollTo(0, dayY);
   }
 
   function closeSheet() { var sh = $("sheet"); if (sh) sh.remove(); }
