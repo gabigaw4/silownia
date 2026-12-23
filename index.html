@@ -347,9 +347,25 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--green); color: var(--on-green);
   font-size: 16px; font-weight: 600; cursor: pointer;
 }
-.edit-item { padding: 8px 0; border-top: 1px solid var(--hair); }
-.edit-item:first-child { border-top: 0; }
-.edit-row { display: flex; gap: 8px; align-items: center; }
+.ex-hint { margin: 0 0 6px; font-size: 15px; color: var(--muted); }
+.ex-item { border-top: 1px solid var(--hair); }
+.ex-item:first-child { border-top: 0; }
+.xl-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 2px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ex-tx { flex: 1; min-width: 0; display: block; }
+.ex-nm { display: block; font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.ex-sum { display: block; margin-top: 3px; font-size: 15px; line-height: 1.3; color: var(--muted); }
+.xl-head .chev { flex: none; transition: transform 0.2s ease; }
+.ex-item.is-open .xl-head .chev { transform: rotate(180deg); }
+.ex-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 2px 18px; }
+.ex-lab { display: block; margin-bottom: 6px; font-size: 15px; color: var(--muted); }
+.ex-body .field { width: 100%; }
+.ex-body .new-sc .field { width: auto; }
+.ex-sws { display: flex; flex-direction: column; gap: 4px; }
+.ex-sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 46px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 17px; text-align: left; cursor: pointer; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--fill); }
+.seg button { height: 40px; padding: 0 2px; border: 0; border-radius: 10px; background: none; color: var(--ink); font-size: 16px; cursor: pointer; }
+.seg button.on { background: var(--green); color: var(--on-green); font-weight: 600; }
+.ex-del { height: 46px; border: 0; border-radius: 12px; background: var(--fill); color: var(--red); font-size: 16px; cursor: pointer; }
 .tgs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .side-tg { height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--hair); background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
 .side-tg.on { border-color: transparent; background: var(--green-soft); color: var(--green); font-weight: 600; }
@@ -369,8 +385,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
 .set-row:disabled { cursor: default; }
 .sw { flex: none; position: relative; width: 51px; height: 31px; border-radius: 16px; background: var(--fill); transition: background 0.2s ease; }
 .sw i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform 0.2s ease; }
-.set-row[aria-checked="true"] .sw { background: var(--green); }
-.set-row[aria-checked="true"] .sw i { transform: translateX(20px); }
+[aria-checked="true"] > .sw { background: var(--green); }
+[aria-checked="true"] > .sw i { transform: translateX(20px); }
 .status { text-align: center; font-size: 14px; color: var(--muted); min-height: 20px; padding: 0 8px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -497,7 +513,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   };
   var ICON_OTHER = { f: "M15 24H33M11 19V29M15 16V32M33 16V32M37 19V29" };
   var FLY_SCALE = [4.5, 11, 18, 25, 32, 39, 45, 52, 59, 66, 73, 79, 86, 93, 100, 107, 113, 120, 127, 134];
-  var VERSION = 30;                           // ten sam numer co w sw.js
+  var VERSION = 31;                           // ten sam numer co w sw.js
   var QUICK_NOTES = ["z pomocą", "lekko"];
   var NOTE_MAX = 300;
   var LS_KEY = "gym-log-v1";
@@ -979,62 +995,103 @@ h1 .yr { color: var(--muted); font-weight: 400; }
     return res;
   }
 
+  function exSummary(e) {
+    var parts = [];
+    if (e.side) parts.push("lewa i prawa osobno");
+    if (e.nokg) parts.push("bez ciężaru");
+    else if (e.sm) parts.push("skala z maszyny" + (e.scale.length ? " (" + e.scale.length + ")" : ""));
+    else parts.push("co " + fmt(e.step) + " kg");
+    var t = parts.join(" · ");
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  function swRow(label, on, act, id) {
+    var b = btn("ex-sw", null, act, { id: id });
+    b.setAttribute("role", "switch");
+    b.setAttribute("aria-checked", on ? "true" : "false");
+    b.appendChild(el("span", null, label));
+    var sw = el("span", "sw"); sw.setAttribute("aria-hidden", "true"); sw.appendChild(el("i"));
+    b.appendChild(sw);
+    return b;
+  }
   function editListInto(add) {
     var box = el("div");
+    add.appendChild(el("p", "ex-hint", "Stuknij ćwiczenie, żeby zmienić nazwę albo ustawienia."));
     state.ex.forEach(function (e) {
       if (e.hidden) return;
-      var row = el("div", "edit-row");
-      var inp = el("input", "field");
-      inp.type = "text"; inp.value = e.name; inp.maxLength = 40;
-      inp.id = "rename-" + e.id; inp.dataset.f = "rename"; inp.dataset.id = e.id;
-      inp.setAttribute("aria-label", "Nazwa ćwiczenia");
-      inp.autocomplete = "off";
-      row.appendChild(inp);
-      row.appendChild(btn("rm", "Usuń", "hide-ex", { id: e.id }));
-      var item = el("div", "edit-item");
-      item.appendChild(row);
-      var tg = btn("side-tg" + (e.side ? " on" : ""), (e.side ? "✓ " : "") + "Lewa i prawa osobno", "toggle-side", { id: e.id });
-      tg.setAttribute("aria-pressed", e.side ? "true" : "false");
-      var tk = btn("side-tg" + (e.nokg ? " on" : ""), (e.nokg ? "✓ " : "") + "Bez ciężaru", "toggle-nokg", { id: e.id });
-      tk.setAttribute("aria-pressed", e.nokg ? "true" : "false");
-      var tgs = el("div", "tgs");
-      tgs.appendChild(tg); tgs.appendChild(tk);
-      item.appendChild(tgs);
-      if (!e.nokg) {
-        var sr = el("div", "tgs");
-        sr.appendChild(el("span", "tg-lab", "Skok kg"));
-        [1, 2, 2.5, 5].forEach(function (v) {
-          sr.appendChild(btn("side-tg" + (!e.sm && e.step === v ? " on" : ""), fmt(v), "set-step", { id: e.id, v: v }));
-        });
-        sr.appendChild(btn("side-tg" + (e.sm ? " on" : ""), "Skala z maszyny", "set-scale", { id: e.id }));
-        item.appendChild(sr);
-        if (e.sm) {
-          if (e.scale.length) {
-            var sv = el("div", "tgs");
-            e.scale.forEach(function (v) {
-              var c = btn("side-tg on", fmt(v) + " ×", "rm-scale", { id: e.id, v: v });
-              c.setAttribute("aria-label", "Usuń " + fmt(v) + " kg ze skali");
-              sv.appendChild(c);
-            });
-            item.appendChild(sv);
+      var open = ui.exOpen === e.id;
+      var item = el("div", "ex-item" + (open ? " is-open" : ""));
+      var head = btn("xl-head", null, "ex-open", { id: e.id });
+      head.id = "exh-" + e.id;
+      head.setAttribute("aria-expanded", open ? "true" : "false");
+      head.appendChild(icon(e.id));
+      var tx = el("span", "ex-tx"), nm = el("span", "ex-nm", e.name);
+      nm.id = "exn-" + e.id;
+      tx.appendChild(nm);
+      tx.appendChild(el("span", "ex-sum", exSummary(e)));
+      head.appendChild(tx);
+      head.appendChild(svgPath("M6 9l6 6 6-6", "chev"));
+      item.appendChild(head);
+      if (open) {
+        var body = el("div", "ex-body");
+        var g1 = el("div");
+        var l1 = el("label", "ex-lab", "Nazwa"); l1.htmlFor = "rename-" + e.id;
+        var inp = el("input", "field");
+        inp.type = "text"; inp.value = e.name; inp.maxLength = 40;
+        inp.id = "rename-" + e.id; inp.dataset.f = "rename"; inp.dataset.id = e.id;
+        inp.autocomplete = "off";
+        g1.appendChild(l1); g1.appendChild(inp);
+        body.appendChild(g1);
+
+        var g2 = el("div", "ex-sws");
+        g2.appendChild(swRow("Lewa i prawa osobno", e.side, "toggle-side", e.id));
+        g2.appendChild(swRow("Bez ciężaru", e.nokg, "toggle-nokg", e.id));
+        body.appendChild(g2);
+
+        if (!e.nokg) {
+          var g3 = el("div");
+          g3.appendChild(el("span", "ex-lab", "Skok ciężaru (kg)"));
+          var seg = el("div", "seg");
+          [1, 2, 2.5, 5].forEach(function (v) {
+            var sb = btn(!e.sm && e.step === v ? "on" : "", fmt(v), "set-step", { id: e.id, v: v });
+            sb.setAttribute("aria-pressed", !e.sm && e.step === v ? "true" : "false");
+            seg.appendChild(sb);
+          });
+          var ss = btn(e.sm ? "on" : "", "Skala", "set-scale", { id: e.id });
+          ss.setAttribute("aria-pressed", e.sm ? "true" : "false");
+          seg.appendChild(ss);
+          g3.appendChild(seg);
+          g3.appendChild(el("p", "muted-note", e.sm
+            ? "Plus i minus skaczą po ciężarach z maszyny. Dodaj je po kolei."
+            : "Plus i minus zmieniają ciężar o " + fmt(e.step) + " kg."));
+          if (e.sm) {
+            if (e.scale.length) {
+              var sv = el("div", "tgs");
+              e.scale.forEach(function (v) {
+                var c = btn("side-tg on", fmt(v) + " ×", "rm-scale", { id: e.id, v: v });
+                c.setAttribute("aria-label", "Usuń " + fmt(v) + " kg ze skali");
+                sv.appendChild(c);
+              });
+              g3.appendChild(sv);
+            }
+            var sf = el("form", "new-sc");
+            sf.dataset.id = e.id;
+            var si = el("input", "field");
+            si.type = "text"; si.inputMode = "decimal"; si.id = "sc-in-" + e.id; si.maxLength = 6;
+            si.placeholder = "Ciężar z maszyny, np. 7,5";
+            si.setAttribute("aria-label", "Ciężar ze skali maszyny w kg"); si.autocomplete = "off";
+            sf.appendChild(si);
+            var sb2 = el("button", "btn", "Dodaj"); sb2.type = "submit";
+            sf.appendChild(sb2);
+            g3.appendChild(sf);
           }
-          var sf = el("form", "new-sc");
-          sf.dataset.id = e.id;
-          var si = el("input", "field");
-          si.type = "text"; si.inputMode = "decimal"; si.id = "sc-in-" + e.id; si.maxLength = 6;
-          si.placeholder = "Ciężar z maszyny, np. 7,5";
-          si.setAttribute("aria-label", "Ciężar ze skali maszyny w kg"); si.autocomplete = "off";
-          sf.appendChild(si);
-          var sb2 = el("button", "btn", "Dodaj"); sb2.type = "submit";
-          sf.appendChild(sb2);
-          item.appendChild(sf);
-          item.appendChild(el("p", "muted-note", "Dodaj po kolei ciężary z maszyny. Plus i minus będą skakać po tych liczbach."));
+          body.appendChild(g3);
         }
+        body.appendChild(btn("ex-del", "Usuń z listy", "hide-ex", { id: e.id }));
+        item.appendChild(body);
       }
       box.appendChild(item);
     });
     add.appendChild(box);
-    add.appendChild(el("p", "muted-note", "Usunięcie z listy nie kasuje zapisanych treningów."));
     var gone = state.ex.filter(function (e) { return e.hidden; });
     if (gone.length) {
       add.appendChild(el("h3", "gone-title", "Usunięte z listy"));
@@ -1634,7 +1691,15 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         changed();
         break;
       case "custom": ui.addingCustom = !ui.addingCustom; break;
-      case "edit-list": ui.editList = !ui.editList; ui.addingCustom = false; break;
+      case "edit-list": ui.editList = !ui.editList; ui.addingCustom = false; ui.exOpen = null; break;
+      case "ex-open":
+        // rozwijany wiersz zostaje w tym samym miejscu ekranu
+        var oh = $("exh-" + ds.id), ot = oh ? oh.getBoundingClientRect().top : null;
+        ui.exOpen = ui.exOpen === ds.id ? null : ds.id;
+        if (listOpen) renderList(); else renderDay();
+        var nh = $("exh-" + ds.id);
+        if (ot != null && nh) window.scrollBy(0, nh.getBoundingClientRect().top - ot);
+        return;
       case "toggle-side":
         var te = exById(ds.id);
         if (te) { te.side = !te.side; if (te.side) mirror(state, te.id); changed(); }
@@ -1665,7 +1730,7 @@ h1 .yr { color: var(--muted); font-weight: 400; }
         return;
       case "hide-ex-ok":
         var e = exById(ds.id);
-        if (e) { e.hidden = true; changed(); }
+        if (e) { e.hidden = true; ui.exOpen = null; changed(); }
         break;
       case "unhide-ex":
         var ue = exById(ds.id);
@@ -1708,8 +1773,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
   lv.addEventListener("input", function (e) {
     var t = e.target;
     if (!t.dataset || t.dataset.f !== "rename") return;
-    var ex = exById(t.dataset.id), nm = t.value.trim().slice(0, 40);
-    if (ex && nm) { ex.name = nm; changed(); }
+    var ex = exById(t.dataset.id), nm = t.value.trim().slice(0, 40), hn = $("exn-" + t.dataset.id);
+    if (ex && nm) { ex.name = nm; if (hn) hn.textContent = nm; changed(); }
   });
   $("hero").addEventListener("click", function () {
     var k = todayKey();
@@ -1768,8 +1833,8 @@ h1 .yr { color: var(--muted); font-weight: 400; }
       ns.n = t.value.replace(/\n/g, " ").slice(0, NOTE_MAX);
       fitNote(t);
     } else if (f === "rename") {
-      var ex = exById(t.dataset.id), nm = t.value.trim().slice(0, 40);
-      if (ex && nm) ex.name = nm;
+      var ex = exById(t.dataset.id), nm = t.value.trim().slice(0, 40), hn = $("exn-" + t.dataset.id);
+      if (ex && nm) { ex.name = nm; if (hn) hn.textContent = nm; }
     } else if (f === "r" || f === "w" || f === "pr" || f === "pw") {
       var en = state.log[k] && state.log[k][+t.dataset.i];
       var s = en && en.s[+t.dataset.j];
